@@ -22,6 +22,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # historique complet, pour compter les commits de la version
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -30,11 +32,13 @@ jobs:
       # Vérifie le vocabulaire de grammaire (place et sens des adjectifs).
       - run: node outils/grammaire_phrases.js > /dev/null
       - run: mkdir _site && cp index.html *.js style.css _site/
-      # Version affichée dans la barre du haut : date du commit (heure de Paris) et identifiant court.
+      # Version affichée dans la barre du haut : 0.001 de plus par commit depuis 213bc25
+      # (0.001 = premier commit après celui-ci). Date et identifiant du commit en infobulle.
       - run: |
-          v="$(TZ=Europe/Paris git log -1 --date=format-local:'%d/%m/%Y %H:%M' --format='%cd · %h')"
-          sed -i "s|id=\"version\" title=\"Version du site\">version locale<|id=\"version\" title=\"Version du site\">v $v<|" _site/index.html
-          grep -q "v $v" _site/index.html
+          v="$(printf '0.%03d' "$(git rev-list --count 213bc25..HEAD)")"
+          d="$(TZ=Europe/Paris git log -1 --date=format-local:'%d/%m/%Y %H:%M' --format='%cd · %h')"
+          sed -i "s|title=\"Version du site\">version locale<|title=\"Publiée le $d\">v$v<|" _site/index.html
+          grep -q ">v$v<" _site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
