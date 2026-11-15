@@ -30,6 +30,11 @@ jobs:
       # Vérifie le vocabulaire de grammaire (place et sens des adjectifs).
       - run: node outils/grammaire_phrases.js > /dev/null
       - run: mkdir _site && cp index.html *.js style.css _site/
+      # Version affichée dans la barre du haut : date du commit (heure de Paris) et identifiant court.
+      - run: |
+          v="$(TZ=Europe/Paris git log -1 --date=format-local:'%d/%m/%Y %H:%M' --format='%cd · %h')"
+          sed -i "s|id=\"version\" title=\"Version du site\">version locale<|id=\"version\" title=\"Version du site\">v $v<|" _site/index.html
+          grep -q "v $v" _site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

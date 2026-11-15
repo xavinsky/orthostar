@@ -69,6 +69,7 @@ li{margin:.12em 0;}
 .nav li{margin:0;}
 .nav a.item{display:block; padding:5px 10px; color:var(--nav-text); text-decoration:none; border-radius:var(--r-small);}
 .nav a.item:hover{background:var(--nav-hover);}
+.nav .version{margin-left:auto; font-size:.78em; color:var(--nav-text); opacity:.7; white-space:nowrap;}
 .nav a.item.on{background:var(--nav-on); color:var(--nav-on-text); font-weight:700;}
 
 /* Mise en page */
