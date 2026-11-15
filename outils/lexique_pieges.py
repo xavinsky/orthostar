@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from phonetique import plausible  # noqa: E402
+from equilibre import equilibrer  # noqa: E402
 
 VOY = 'aeiouyéèêëàâîïôûù'
 FORMS = set()  # toutes les formes de Lexique, remplies au chargement
@@ -185,6 +186,22 @@ def choose(w, vs, rng, n=3):
     return picked
 
 
+def balanced(w, picked):
+    """Trois pièges dont la bonne réponse ne se devine pas par comparaison :
+    deux fautes et leur cumul quand c'est possible (equilibre.py). Le cumul
+    prend la règle la plus trompeuse de ses deux fautes."""
+    traps = equilibrer([w], [p[0] for p in picked], lambda v: v in FORMS)
+    if traps is None:
+        return picked[:3]
+    by = {p[0]: p for p in picked}
+    out = [by[t] for t in traps if t in by]
+    if len(out) < len(traps):
+        a, b = out
+        r = a[1] if DECEPT[a[1]] >= DECEPT[b[1]] else b[1]
+        out.append((traps[2], r, min(a[2], b[2])))
+    return out
+
+
 def main(src, dst, target=1500):
     rows = list(csv.DictReader(open(src, encoding='utf-8'), delimiter='\t'))
     forms = {r['ortho'] for r in rows}
@@ -219,8 +236,9 @@ def main(src, dst, target=1500):
         vs = [(v, rule, wt) for v, rule, wt in variants(w, r['phon'], r['cgram'], r['genre'])
               if v not in forms and v.replace(' ', '') != w]
         vs += [(v, 'reel', 5 + min(2, math.log10(c))) for v, c in real.get(w, [])]
-        picked = choose(w, vs, rng)
-        strong = [p for p in picked if best_weight(vs, p[0]) >= 2]
+        picked = balanced(w, choose(w, vs, rng, n=5))
+        # Un cumul de deux fautes (absent de vs) compte comme crédible.
+        strong = [p for p in picked if all(x != p[0] for x, _, _ in vs) or best_weight(vs, p[0]) >= 2]
         if len(strong) < 2:
             continue
         cands.append((w, r['cgram'], f, picked, has_real))

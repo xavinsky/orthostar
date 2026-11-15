@@ -16,8 +16,9 @@ Colonnes de lexique.tsv (séparées par des tabulations, une ligne par mot) :
 
 Erreurs bloquantes : colonnes manquantes, mot en double, niveau ou priorité
 invalide, mot absent des bonnes réponses, aucun piège, piège égal à une bonne
-réponse. Avertissements : moins de trois réponses proposées, définition qui contient le mot, règle
-inconnue.
+réponse. Avertissements : moins de trois réponses proposées, bonne réponse
+devinable par comparaison des propositions (voir equilibre.py), définition qui
+contient le mot, règle inconnue.
 
 Usage : python3 -I outils/lexique_vers_js.py [lexique.tsv] [lexique-data.js]
 """
@@ -25,6 +26,9 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from equilibre import devinable  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COLS = ['mot', 'niveau', 'priorite', 'definition', 'bonnes_reponses', 'pieges', 'explication', 'regle', 'source', 'actif']
@@ -84,6 +88,8 @@ def main(src, dst):
             errors.append(where + ' : aucun piège')
         elif len(good + bad) < 3:
             warnings.append(where + ' : moins de trois réponses proposées')
+        elif devinable(good, bad):
+            warnings.append(where + ' : bonne réponse devinable par comparaison (deux fautes et leur cumul l\'évitent)')
         if set(good) & set(bad):
             errors.append(where + ' : piège identique à une bonne réponse : ' + ', '.join(set(good) & set(bad)))
         if len(set(good + bad)) != len(good + bad):
