@@ -197,6 +197,9 @@ kbd{font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.85em; paddi
 .next-label{font-family:var(--fh); font-weight:700; color:var(--h1); font-size:var(--s-h4);}
 .next-pick{margin:4px 0 2px;}
 .next-box .actions{margin-top:6px;}
+.challenge-box{background:var(--h5-soft); border-left-color:var(--h5);}
+.challenge-box .next-label{color:var(--h5);}
+.lives{letter-spacing:3px; font-weight:700; color:var(--h5);}
 details.custom > summary{cursor:pointer; font-family:var(--fh); font-weight:700; color:var(--h3); text-transform:uppercase; letter-spacing:.04em; padding:4px 0;}
 .combo{display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px;}
 .stars-picker{display:grid; grid-template-columns:repeat(auto-fit, minmax(120px,1fr)); gap:6px;}

@@ -245,6 +245,15 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
   - la liste « À revoir en priorité » : les questions ratées, avec la bonne réponse et le temps pour la conjugaison.
 - **Boutons** : **Nouvelle partie**, qui ouvre les réglages ; après un arrêt par « Terminer », **Reprendre où j'en étais** en plus. Le profil et le classement s'ouvrent par le menu.
 
+### 6d. Challenge total
+- Proposé sur l'écran des réglages, sous l'exercice conseillé, avec le record du joueur et le bouton **Lancer le challenge**.
+- **120 questions** : 10 par rubrique et par niveau (3 rubriques × 4 niveaux × 10). Les 30 questions du niveau 1 passent d'abord, rubriques mélangées, puis celles du niveau 2, etc. Dans chaque case (rubrique + niveau), la question est tirée comme dans une partie normale (pondération, pas de répétition, personnes et temps qui tournent en conjugaison).
+- **Points** : une bonne réponse rapporte son niveau (1 à 4 points), soit **300 points** au maximum. Une erreur ne retire rien.
+- **Fin** : à la **3e erreur**, après la 120e question, ou par **Terminer**. Un résultat neutre (lexique) ne compte ni comme un point ni comme une erreur.
+- **Affichage** : le score, la jauge de progression (question n / 120), les erreurs restantes (● disponible, ✗ utilisée) et la valeur d'une bonne réponse au niveau en cours.
+- **Résultat** : le score, la question atteinte, « Nouveau record ! » ou le record à battre, puis la réussite par niveau et les questions à revoir, comme une partie normale.
+- **Record** : le meilleur score de chaque joueur est gardé, avec le nombre de questions jouées et si le challenge a été terminé. Il ne donne pas d'étoiles et ne compte pas dans les lignes de score.
+
 ---
 
 ## 7. Records, étoiles, profil, classement
@@ -269,6 +278,7 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
 - Onglet **Profil** de la barre de navigation, avec le sous-onglet **Classement**. Une fois le joueur choisi, l'onglet porte son nom : « Profil Xavier ». Il s'affiche à côté de l'écran de jeu sans le remplacer : une partie en cours reste intacte et le bouton « Reprendre la partie » y ramène.
 - Sans joueur choisi, l'onglet propose d'en choisir un.
 - Le nom, la catégorie et le **total d'étoiles**.
+- Le record du **challenge total**, s'il y en a un.
 - La liste des lignes de score jouées : étiquettes de rubriques, carrés de niveaux, facteur, étoiles ou meilleur score.
 - Une ligne **sans étoile** peut être supprimée ; une ligne étoilée est protégée.
 - Un bouton réinitialise les statistiques par question, avec confirmation. Les étoiles et les records sont conservés.
@@ -277,6 +287,7 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
 - Sous-onglet du Profil (lien « Classement » dans la barre de navigation).
 - Il n'apparaît qu'à partir de **deux joueurs** sur le navigateur : en dessous, le lien du menu, les sous-onglets et les boutons « Voir le classement » sont masqués, et l'adresse `#classement` ramène au profil.
 - Tous les joueurs de ce navigateur, rangés par total d'étoiles, avec leur catégorie. Le joueur en cours est mis en évidence.
+- Dessous, le classement du **challenge total** : les joueurs qui ont un record, rangés par meilleur score.
 - Le classement n'est pas partagé entre ordinateurs ou navigateurs.
 
 ---
@@ -291,7 +302,8 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
   | `profile:<nom>` | Catégorie du joueur. |
   | `stats:<nom>` | 10 dernières tentatives par question (juste ou faux, date). |
   | `records:<nom>` | Meilleur résultat par ligne de score. |
-  | `leaderboard:<nom>` | Nom, catégorie, total d'étoiles. |
+  | `challenge:<nom>` | Meilleur challenge total : points, questions jouées, terminé ou non, date. |
+  | `leaderboard:<nom>` | Nom, catégorie, total d'étoiles, record du challenge total. |
 
 - Si `localStorage` n'est pas disponible, un stockage en mémoire prend le relais : le jeu reste jouable, sans conservation après rechargement.
 

@@ -40,6 +40,12 @@ var STAR_FACTORS = [
   { stars: 5, factor: 0.1, multiplier: 6 }
 ];
 
+// Challenge total : 10 questions par rubrique et par niveau, du niveau 1 au
+// niveau 4 ; une bonne réponse rapporte son niveau en points ; la partie
+// s'arrête à la 3e erreur.
+var CHALLENGE_PER_CELL = 10;
+var CHALLENGE_MAX_ERRORS = 3;
+
 /* ================= OUTILS ================= */
 function $(id) { return document.getElementById(id); }
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -173,7 +179,13 @@ function saveCategory(p, c) { saveJson('profile:' + p, { category: c }); }
 function loadStats(p) { return loadJson('stats:' + p, {}); }
 function saveStats(p, s) { saveJson('stats:' + p, s); }
 function loadRecords(p) { return loadJson('records:' + p, {}); }
-function saveRecords(p, r) { saveJson('records:' + p, r); saveJson('leaderboard:' + p, { name: p, category: loadCategory(p), totalStars: totalStarsOf(r) }); }
+function saveRecords(p, r) { saveJson('records:' + p, r); updateLeaderboard(p); }
+// Meilleur challenge total du joueur : { points, answered, completed, ts }.
+function loadChallenge(p) { return loadJson('challenge:' + p, null); }
+function updateLeaderboard(p) {
+  var c = loadChallenge(p);
+  saveJson('leaderboard:' + p, { name: p, category: loadCategory(p), totalStars: totalStarsOf(loadRecords(p)), challenge: c ? c.points : 0 });
+}
 function loadLeaderboard() {
   var list = lsKeys('leaderboard:').map(function (k) { return loadJson(k, null); }).filter(Boolean);
   list.sort(function (a, b) { return (b.totalStars || 0) - (a.totalStars || 0); });
@@ -207,7 +219,10 @@ var state = {
   loss: 10,
   limit: QUESTION_LIMIT,
   pendingEnd: null,
-  session: null
+  session: null,
+  mode: 'normal', // 'normal' (partie réglée) ou 'challenge' (challenge total)
+  plan: [], // challenge : rubrique et niveau de chaque question, dans l'ordre
+  errors: 0
 };
 var app = $('app');
 
@@ -295,6 +310,7 @@ function renderSetup() {
     '<div class="next-box"><div class="next-label" id="pickLabel"></div><div class="next-pick" id="pickSummary"></div>' +
     '<div class="actions"><button class="btn primary big-btn" id="startBtn" type="button">Commencer</button>' +
     '<button class="btn ghost" id="suggestBtn" type="button" title="Tirer un autre exercice conseillé">🎲 Tirer un exo</button></div></div>' +
+    challengeBoxHtml() +
     '<details class="custom"><summary>Réglages personnalisés</summary>' +
     '<h3>Rubrique <span class="h-note">(une seule, ou toutes)</span></h3><div class="chips" id="kindPicker">' + KIND_ORDER.map(function (k) {
       return '<button type="button" class="chip kind k-' + k + '" data-k="' + k + '">' +
@@ -328,6 +344,7 @@ function renderSetup() {
     b.addEventListener('click', function () { state.pickSource = 'custom'; state.factor = parseFloat(b.getAttribute('data-f')); refreshFactor(); });
   });
   $('startBtn').addEventListener('click', startGame);
+  $('challengeBtn').addEventListener('click', startChallenge);
   applySuggestion();
 }
 
@@ -462,9 +479,54 @@ function refreshSetup() {
   refreshFactor();
 }
 
+/* ================= CHALLENGE TOTAL ================= */
+// Ordre des questions : les 30 questions du niveau 1 (10 par rubrique,
+// mélangées), puis celles du niveau 2, etc.
+function challengePlan() {
+  var plan = [];
+  LEVEL_ORDER.forEach(function (l) {
+    var block = [];
+    KIND_ORDER.forEach(function (k) {
+      if (!countsFor([k], l)) return;
+      for (var i = 0; i < CHALLENGE_PER_CELL; i++) block.push({ kind: k, level: l });
+    });
+    plan = plan.concat(shuffle(block));
+  });
+  return plan;
+}
+function challengeMax(plan) { return plan.reduce(function (s, c) { return s + c.level; }, 0); }
+function challengeBoxHtml() {
+  var plan = challengePlan(), best = loadChallenge(state.player);
+  return '<div class="next-box challenge-box"><div class="next-label">🏆 Challenge total</div>' +
+    '<div class="next-pick">' + plan.length + ' questions : ' + CHALLENGE_PER_CELL + ' par rubrique et par niveau, du niveau 1 au niveau 4. ' +
+    'Chaque bonne réponse rapporte son niveau en points (' + challengeMax(plan) + ' au maximum). La partie s\'arrête à la ' + CHALLENGE_MAX_ERRORS + 'e erreur.</div>' +
+    '<div class="muted">' + (best ? 'Ton record : <b>' + best.points + ' pts</b>' + (best.completed ? ' (challenge terminé)' : ' · ' + plural(best.answered, 'question')) : 'Pas encore de record.') + '</div>' +
+    '<div class="actions"><button class="btn primary" id="challengeBtn" type="button">Lancer le challenge</button></div></div>';
+}
+function startChallenge() {
+  state.mode = 'challenge';
+  state.plan = challengePlan();
+  state.activeKinds = KIND_ORDER.slice();
+  state.activeLevels = [state.plan[0].level];
+  state.limit = state.plan.length;
+  state.stats = loadStats(state.player);
+  resetSession();
+  nextQuestion();
+  renderQuiz();
+}
+// Garde le meilleur score ; renvoie { best, isNew }.
+function saveChallenge() {
+  var s = state.session, before = loadChallenge(state.player);
+  var cand = { points: state.points, answered: s.correct + s.wrong, completed: state.errors < CHALLENGE_MAX_ERRORS && s.played >= state.limit, ts: Date.now() };
+  var isNew = !before || cand.points > before.points;
+  if (isNew) { saveJson('challenge:' + state.player, cand); updateLeaderboard(state.player); }
+  return { best: isNew ? cand : before, isNew: isNew && cand.points > 0 };
+}
+
 /* ================= PARTIE ================= */
 function startGame() {
   if (!setupKinds().length || !setupLevels().length) return;
+  state.mode = 'normal';
   state.activeKinds = setupKinds();
   state.activeLevels = setupLevels();
   state.pool = QUESTIONS.filter(function (x) { return state.activeKinds.indexOf(x.kind) >= 0 && state.activeLevels.indexOf(x.level) >= 0; });
@@ -487,6 +549,7 @@ function resetSession() {
   state.tenseCycle = [];
   state.lastRule = null;
   state.session = { correct: 0, wrong: 0, seen: {}, played: 0 };
+  state.errors = 0;
 }
 
 // Poids de tirage d'une question, calculé sur les 10 dernières tentatives de
@@ -567,9 +630,21 @@ function pickConj() {
 }
 
 function nextQuestion() {
-  var p = pickLevel();
-  state.drawReason = p.reason; state.drawLevel = p.level;
-  var x = pickFromLevel(p.level);
+  var x;
+  if (state.mode === 'challenge') {
+    // La case du plan fixe la rubrique et le niveau ; le tirage habituel
+    // choisit la question dans cette case.
+    var cell = state.plan[Math.min(state.session.played, state.plan.length - 1)];
+    if (state.activeLevels[0] !== cell.level) state.tenseCycle = [];
+    state.activeLevels = [cell.level];
+    state.pool = QUESTIONS.filter(function (q) { return q.kind === cell.kind && q.level === cell.level; });
+    state.drawReason = 'challenge'; state.drawLevel = cell.level;
+    x = pickFromLevel(cell.level);
+  } else {
+    var p = pickLevel();
+    state.drawReason = p.reason; state.drawLevel = p.level;
+    x = pickFromLevel(p.level);
+  }
   if (x.kind === 'conjugaison') x = pickConj();
   if (x.kind === 'grammaire') {
     x = { id: x.id, kind: x.kind, level: x.level, rule: x.rule, q: GRAM.make(x.rule) };
@@ -614,7 +689,7 @@ function answer() {
   if (state.lastNeutral) {
     state.lastCorrect = null;
     state.lastDelta = 0;
-    if (state.session.played >= state.limit) state.pendingEnd = 'limit';
+    if (state.session.played >= state.limit) state.pendingEnd = state.mode === 'challenge' ? 'victory' : 'limit';
     renderQuiz();
     return;
   }
@@ -623,6 +698,16 @@ function answer() {
   if (correct) state.session.correct++; else state.session.wrong++;
   var seen = state.session.seen[cur.x.id] = state.session.seen[cur.x.id] || { correct: 0, wrong: 0, x: cur.x };
   if (correct) seen.correct++; else seen.wrong++;
+  if (state.mode === 'challenge') {
+    state.lastDelta = correct ? cur.x.level : 0;
+    state.points += state.lastDelta;
+    if (!correct) state.errors++;
+    state.lastCorrect = correct;
+    if (state.errors >= CHALLENGE_MAX_ERRORS) state.pendingEnd = 'defeat';
+    else if (state.session.played >= state.limit) state.pendingEnd = 'victory';
+    renderQuiz();
+    return;
+  }
   state.lastDelta = correct ? state.gain : -state.loss;
   state.points += state.lastDelta;
   state.lastCorrect = correct;
@@ -701,7 +786,8 @@ function renderQuiz() {
     feedback = '<div class="feedback ' + (state.lastNeutral ? 'fb-neutral' : state.lastCorrect ? 'fb-ok' : 'fb-ko') + '">' +
       '<div class="fb-title"><span>' + (state.lastNeutral ? '≈ Attention : il existait d\'autres orthographes possibles : ' + missed + '.'
         : state.lastCorrect ? '✓ Bien joué.' : '✗ Réponse : ' + right) + '</span>' +
-      '<span class="fb-pts">' + (state.lastNeutral ? '±0' : state.lastDelta > 0 ? '+' + state.lastDelta : '−' + (-state.lastDelta)) + '</span></div>' +
+      '<span class="fb-pts">' + (state.lastNeutral ? '±0' : state.mode === 'challenge' && !state.lastCorrect ? 'Erreur ' + state.errors + '/' + CHALLENGE_MAX_ERRORS
+        : state.lastDelta > 0 ? '+' + state.lastDelta : '−' + (-state.lastDelta)) + '</span></div>' +
       (state.lastNeutral ? '<div class="muted">Ni réussite ni erreur : le score ne change pas.</div>' : '') +
       (early ? next : '') +
       (Array.isArray(q.e)
@@ -713,7 +799,7 @@ function renderQuiz() {
 
   // Le score vient sous la question et les réponses : sur téléphone, on répond
   // sans avoir à faire défiler l'écran.
-  var score =
+  var score = state.mode === 'challenge' ? challengeScoreHtml() :
     '<div class="quiz-score"><div class="quiz-top"><div><div class="points ' + (state.points >= 0 ? 'pos' : 'neg') + '">' + (state.points > 0 ? '+' : '') + String(state.points).replace('-', '−') + '</div><div class="muted">points · ' + esc(state.player) + '</div></div>' +
     '<button type="button" class="btn ghost" id="stopBtn">Terminer</button></div>' +
     '<div class="gauge"><div class="gauge-marker" style="left:' + ratio + '%"></div></div>' +
@@ -740,6 +826,16 @@ function renderQuiz() {
     if ($('validateBtn')) $('validateBtn').addEventListener('click', answer);
   }
 }
+function challengeScoreHtml() {
+  var n = state.session.played, ratio = clamp(100 * n / state.limit, 0, 100), lv = state.drawLevel;
+  var lives = '';
+  for (var i = 0; i < CHALLENGE_MAX_ERRORS; i++) lives += i < state.errors ? '✗' : '●';
+  return '<div class="quiz-score"><div class="quiz-top"><div><div class="points pos">' + state.points + '</div><div class="muted">points · ' + esc(state.player) + '</div></div>' +
+    '<button type="button" class="btn ghost" id="stopBtn">Terminer</button></div>' +
+    '<div class="gauge"><div class="gauge-marker" style="left:' + ratio + '%"></div></div>' +
+    '<div class="gauge-labels"><span>Question ' + n + ' / ' + state.limit + '</span><span class="lives" title="Erreurs : ' + state.errors + ' sur ' + CHALLENGE_MAX_ERRORS + '">' + lives + '</span></div>' +
+    '<div class="draw-hint muted">Challenge total · ' + LEVELS[lv].name + ' · une bonne réponse rapporte ' + plural(lv, 'point') + '</div></div>';
+}
 function choose(i) {
   var cur = state.current;
   if (cur.x.kind !== 'lexique') { cur.chosen = [i]; answer(); return; }
@@ -764,8 +860,12 @@ function saveRecordFor(mode) {
 function renderResults(mode) {
   state.screen = 'result';
   var s = state.session, total = s.correct + s.wrong, pct = total ? Math.round(100 * s.correct / total) : 0;
-  var labels = { victory: ['Partie gagnée', 'win'], defeat: ['Partie perdue', 'lose'], limit: ['Limite de questions atteinte', 'stop'], stopped: ['Partie interrompue', 'stop'] };
-  var newStars = saveRecordFor(mode);
+  var challenge = state.mode === 'challenge';
+  var labels = challenge
+    ? { victory: ['Challenge terminé : toutes les questions !', 'win'], defeat: [CHALLENGE_MAX_ERRORS + ' erreurs : fin du challenge', 'stop'], stopped: ['Challenge interrompu', 'stop'] }
+    : { victory: ['Partie gagnée', 'win'], defeat: ['Partie perdue', 'lose'], limit: ['Limite de questions atteinte', 'stop'], stopped: ['Partie interrompue', 'stop'] };
+  var newStars = challenge ? 0 : saveRecordFor(mode);
+  var ch = challenge ? saveChallenge() : null;
 
   var byLevel = {}; LEVEL_ORDER.forEach(function (l) { byLevel[l] = { c: 0, w: 0 }; });
   Object.keys(s.seen).forEach(function (id) { var e = s.seen[id]; byLevel[e.x.level].c += e.correct; byLevel[e.x.level].w += e.wrong; });
@@ -776,6 +876,8 @@ function renderResults(mode) {
     '<div class="result-hero"><div class="status ' + labels[mode][1] + '">' + labels[mode][0] + '</div>' +
     '<div class="big ' + labels[mode][1] + '">' + String(state.points).replace('-', '−') + ' pts</div>' +
     '<div class="muted">' + pct + ' % de réussite · ' + s.correct + ' bonne' + (s.correct > 1 ? 's' : '') + ' réponse' + (s.correct > 1 ? 's' : '') + ' sur ' + total + '</div>' +
+    (ch ? '<div class="muted">Question ' + s.played + ' / ' + state.limit + '</div>' +
+      (ch.isNew ? '<div class="new-stars">🏆 Nouveau record !</div>' : '<div class="muted">Ton record : <b>' + ch.best.points + ' pts</b></div>') : '') +
     (newStars > 0 ? '<div class="new-stars">+' + newStars + ' ★ — ' + starGlyphs(starsFor(state.records[comboKey(state.activeKinds, state.activeLevels)]), maxStars(handicap())) + '</div>' : '') +
     '</div>' +
     '<div class="breakdown">' + LEVEL_ORDER.map(function (l) {
@@ -833,6 +935,7 @@ function renderProfile() {
   box.innerHTML =
     '<div class="result-hero"><div class="status stop">Profil</div><div class="big">' + esc(state.player) + '</div><div class="muted">' + CATEGORIES[state.category].name + '</div>' +
     '<div class="total-stars">★ ' + total + ' <span class="muted">étoile' + (total > 1 ? 's' : '') + ' au total</span></div>' +
+    (function () { var c = loadChallenge(state.player); return c ? '<div class="muted">🏆 Challenge total : record de <b>' + c.points + ' pts</b>' + (c.completed ? ' (terminé)' : ' · ' + plural(c.answered, 'question')) + '</div>' : ''; })() +
     '<div class="muted">' + entries.length + ' ligne' + (entries.length > 1 ? 's' : '') + ' de score jouée' + (entries.length > 1 ? 's' : '') + ' sur 32</div></div>' +
     (entries.length ? '<div class="profile-list">' + entries.map(function (e) {
       return '<div class="profile-row"><div><div class="combo">' + comboHtml(e.r.kinds, e.r.levels) + '</div>' +
@@ -873,7 +976,18 @@ function renderLeaderboard() {
         (CATEGORIES[e.category] ? ' <span class="muted">· ' + CATEGORIES[e.category].name + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</div>' +
         '<div class="star-glyphs has">★ ' + (e.totalStars || 0) + '</div><span></span></div>';
     }).join('') + '</div>' : '<p class="muted">Personne au classement pour l\'instant. Termine une partie pour y apparaître !</p>') +
-    '';
+    challengeRankingHtml(list);
+}
+// Classement du challenge total : meilleur score de chaque joueur.
+function challengeRankingHtml(list) {
+  var ch = list.filter(function (e) { return e.challenge > 0; }).sort(function (a, b) { return b.challenge - a.challenge; });
+  if (!ch.length) return '';
+  return '<h3>🏆 Challenge total</h3><div class="profile-list">' + ch.map(function (e, i) {
+    var me = e.name === state.player.trim();
+    return '<div class="profile-row' + (me ? ' me' : '') + '"><div class="lb-name"><span class="lb-rank">' + (i + 1) + '</span>' + esc(e.name) +
+      (CATEGORIES[e.category] ? ' <span class="muted">· ' + CATEGORIES[e.category].name + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</div>' +
+      '<div class="star-glyphs has">' + e.challenge + ' pts</div><span></span></div>';
+  }).join('') + '</div>';
 }
 
 /* ================= CLAVIER ================= */
