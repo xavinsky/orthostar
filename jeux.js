@@ -40,10 +40,11 @@ var STAR_FACTORS = [
   { stars: 5, factor: 0.1, multiplier: 6 }
 ];
 
-// Challenge total : 10 questions par rubrique et par niveau, du niveau 1 au
-// niveau 4 ; une bonne réponse rapporte son niveau en points ; la partie
-// s'arrête à la 3e erreur.
+// Challenge total : 10 questions par rubrique et par niveau, par séries de 6
+// (niveau 1, 2, 3, 4, puis on recommence) ; une bonne réponse rapporte son
+// niveau en points ; la partie s'arrête à la 3e erreur.
 var CHALLENGE_PER_CELL = 10;
+var CHALLENGE_SERIES = 6;
 var CHALLENGE_MAX_ERRORS = 3;
 
 /* ================= OUTILS ================= */
@@ -480,25 +481,27 @@ function refreshSetup() {
 }
 
 /* ================= CHALLENGE TOTAL ================= */
-// Ordre des questions : les 30 questions du niveau 1 (10 par rubrique,
-// mélangées), puis celles du niveau 2, etc.
+// Ordre des questions : séries de 6 questions d'un même niveau, du niveau 1
+// au niveau 4, puis un nouveau tour. Dans une série, les rubriques alternent
+// (2 questions de chacune), dans un ordre mélangé.
 function challengePlan() {
-  var plan = [];
+  var series = {};
   LEVEL_ORDER.forEach(function (l) {
-    var block = [];
-    KIND_ORDER.forEach(function (k) {
-      if (!countsFor([k], l)) return;
-      for (var i = 0; i < CHALLENGE_PER_CELL; i++) block.push({ kind: k, level: l });
-    });
-    plan = plan.concat(shuffle(block));
+    var kinds = KIND_ORDER.filter(function (k) { return countsFor([k], l) > 0; }), cells = [];
+    for (var i = 0; i < CHALLENGE_PER_CELL; i++) kinds.forEach(function (k) { cells.push({ kind: k, level: l }); });
+    series[l] = [];
+    for (var j = 0; j < cells.length; j += CHALLENGE_SERIES) series[l].push(shuffle(cells.slice(j, j + CHALLENGE_SERIES)));
   });
+  var plan = [];
+  for (var round = 0; LEVEL_ORDER.some(function (l) { return series[l].length > round; }); round++)
+    LEVEL_ORDER.forEach(function (l) { if (series[l][round]) plan = plan.concat(series[l][round]); });
   return plan;
 }
 function challengeMax(plan) { return plan.reduce(function (s, c) { return s + c.level; }, 0); }
 function challengeBoxHtml() {
   var plan = challengePlan(), best = loadChallenge(state.player);
   return '<div class="next-box challenge-box"><div class="next-label">🏆 Challenge total</div>' +
-    '<div class="next-pick">' + plan.length + ' questions : ' + CHALLENGE_PER_CELL + ' par rubrique et par niveau, du niveau 1 au niveau 4. ' +
+    '<div class="next-pick">' + plan.length + ' questions : ' + CHALLENGE_PER_CELL + ' par rubrique et par niveau, par séries de ' + CHALLENGE_SERIES + ' (niveau 1, 2, 3, 4, puis on recommence). ' +
     'Chaque bonne réponse rapporte son niveau en points (' + challengeMax(plan) + ' au maximum). La partie s\'arrête à la ' + CHALLENGE_MAX_ERRORS + 'e erreur.</div>' +
     '<div class="muted">' + (best ? 'Ton record : <b>' + best.points + ' pts</b>' + (best.completed ? ' (challenge terminé)' : ' · ' + plural(best.answered, 'question')) : 'Pas encore de record.') + '</div>' +
     '<div class="actions"><button class="btn primary" id="challengeBtn" type="button">Lancer le challenge</button></div></div>';

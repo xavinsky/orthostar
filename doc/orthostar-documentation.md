@@ -247,7 +247,7 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
 
 ### 6d. Challenge total
 - Proposé sur l'écran des réglages, sous l'exercice conseillé, avec le record du joueur et le bouton **Lancer le challenge**.
-- **120 questions** : 10 par rubrique et par niveau (3 rubriques × 4 niveaux × 10). Les 30 questions du niveau 1 passent d'abord, rubriques mélangées, puis celles du niveau 2, etc. Dans chaque case (rubrique + niveau), la question est tirée comme dans une partie normale (pondération, pas de répétition, personnes et temps qui tournent en conjugaison).
+- **120 questions** : 10 par rubrique et par niveau (3 rubriques × 4 niveaux × 10). Elles viennent par **séries de 6 questions d'un même niveau** : niveau 1, 2, 3, 4, puis un nouveau tour, soit 5 tours de 24 questions. Chaque série compte 2 questions de chaque rubrique, dans un ordre mélangé. Dans chaque case (rubrique + niveau), la question est tirée comme dans une partie normale (pondération, pas de répétition, personnes et temps qui tournent en conjugaison).
 - **Points** : une bonne réponse rapporte son niveau (1 à 4 points), soit **300 points** au maximum. Une erreur ne retire rien.
 - **Fin** : à la **3e erreur**, après la 120e question, ou par **Terminer**. Un résultat neutre (lexique) ne compte ni comme un point ni comme une erreur.
 - **Affichage** : le score, la jauge de progression (question n / 120), les erreurs restantes (● disponible, ✗ utilisée) et la valeur d'une bonne réponse au niveau en cours.
