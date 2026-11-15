@@ -654,9 +654,9 @@ function explainConj(v, tense, p, pron, correct, accepted, options) {
   var f = correct[0], lines = [groupNote(v)];
   if (COMPOUND[tense]) {
     lines = lines.concat(compoundNotes(v, tense, p, pron, f));
-    // Le piège de l'autre auxiliaire n'est expliqué que s'il est proposé.
-    var trap = otherAuxNote(v, tense, p, pron);
-    if (options && options.indexOf(trap.form) >= 0) lines.push(trap.text);
+    // Le piège de l'autre auxiliaire n'est expliqué que si une réponse le propose.
+    var trap = otherAuxNote(v, tense, p, pron), otherAux = trap.form.split(' ')[0];
+    if (options && options.some(function (o) { return o.split(' ')[0] === otherAux; })) lines.push(trap.text);
   }
   else {
     lines.push(tenseNote(v, tense));
@@ -715,6 +715,69 @@ var CUE_NOTES = {
 function pick(arr, rnd) { return arr[Math.floor(rnd() * arr.length)]; }
 
 // Construit une question : verbe v, temps, personne p (0 à 5).
+// Pièges croisés des temps composés. Une réponse composée a deux parties,
+// l'auxiliaire et le participe. Si chaque piège ne se trompait que sur une
+// partie, la bonne réponse serait celle qui partage le plus avec les autres
+// (l'auxiliaire juste revient trois fois sur quatre) : on la devinerait sans
+// connaître le verbe. Les quatre réponses croisent donc deux choix, chacun
+// juste dans deux réponses sur quatre :
+//  - le plus souvent, même auxiliaire partout : auxiliaire au bon temps et à
+//    la bonne personne ou non × participe bien écrit ou non
+//    (j'ai fini / j'aurai fini / j'ai finis / j'aurai finis) ;
+//  - de temps en temps, avoir et être : auxiliaire juste ou l'autre ×
+//    participe, ou × temps de l'auxiliaire (j'aurai été / je serai été /
+//    j'aurais été / je serais été).
+// Renvoie les trois pièges, ou null si le croisement est impossible.
+function crossedTraps(v, tense, p, correct, accepted, rnd) {
+  var tk = COMPOUND[tense], other = v.aux === 'être' ? 'avoir' : 'être';
+  var pf = ppForms(v), pp = correct[0].split(' ').slice(1).join(' ');
+  function aux(name, slot) { var t = auxVerb(name).t[slot[0]]; return t && t[slot[1]] ? t[slot[1]][0] : null; }
+  var good = [tk, p], mine = aux(v.aux, good);
+  // Auxiliaire au temps qu'on confond, ou à une autre personne qui se prononce pareil.
+  var slips = [];
+  (CONFUSE[tense] || []).forEach(function (t2) { if (COMPOUND[t2]) slips.push([COMPOUND[t2], p]); });
+  for (var q = 0; q < 6; q++) if (q !== p && aux(v.aux, [tk, q]) !== mine && soundKey(aux(v.aux, [tk, q])) === soundKey(mine)) slips.push([tk, q]);
+  // Participe mal écrit : terminaison d'un autre mode, lettre finale, accord.
+  var ppSlips = [];
+  if (v.group === 1 || v.inf === 'aller') { var b = v.inf.slice(0, -2); ppSlips.push(v.inf, b + 'ez', b + 'ait'); }
+  if (/s$/.test(pf[0])) ppSlips.push(pf[0].replace(/s$/, 't'));
+  else if (/t$/.test(pf[0])) ppSlips.push(pf[0].replace(/t$/, 's'));
+  else if (/[iu]$/.test(pf[0])) ppSlips.push(pf[0] + 't', pf[0] + 's');
+  if (v.aux === 'être') { if (p === 2 || p === 5) ppSlips = ppSlips.concat(pf); }
+  else ppSlips.push(pf[1], pf[2]);
+  ppSlips = ppSlips.filter(function (x) { return x !== pp && accepted.indexOf(mine + ' ' + x) < 0; });
+
+  // Les quatre réponses (la bonne en premier) doivent être distinctes, et
+  // aucun piège ne doit être juste.
+  function check(out) {
+    var ok = out.every(function (f, i) { return f.indexOf('null') < 0 && out.indexOf(f) === i && (i === 0 || accepted.indexOf(f) < 0); });
+    return ok ? out.slice(1) : null;
+  }
+  function cross(auxes, pps) {
+    var out = [];
+    auxes.forEach(function (a) { pps.forEach(function (x) { out.push(a + ' ' + x); }); });
+    return check(out);
+  }
+  function sameAux() {
+    if (!slips.length || !ppSlips.length) return null;
+    return cross([mine, aux(v.aux, pick(slips, rnd))], [pp, pick(ppSlips, rnd)]);
+  }
+  function twoAux() {
+    var theirs = aux(other, good);
+    if (slips.length && (rnd() < 0.5 || !ppSlips.length)) {
+      var sl = pick(slips, rnd);
+      return check([mine, aux(v.aux, sl), theirs, aux(other, sl)].map(function (a) { return a + ' ' + pp; }));
+    }
+    if (!ppSlips.length) return null;
+    // Avec être, l'erreur typique sur l'autre auxiliaire garde le participe
+    // sans accord (« ils ont allé ») : c'est le participe croisé.
+    return cross([mine, theirs], [pp, v.aux === 'être' && pp !== pf[0] ? pf[0] : pick(ppSlips, rnd)]);
+  }
+  var tries = rnd() < 0.33 ? [twoAux, sameAux] : [sameAux, twoAux];
+  for (var i = 0; i < tries.length; i++) { var r = tries[i](); if (r) return r; }
+  return null;
+}
+
 // Renvoie { prompt, options, ok, explain } ; explain est une liste de phrases.
 function makeQuestion(v, tense, p, rnd) {
   rnd = rnd || Math.random;
@@ -740,7 +803,9 @@ function makeQuestion(v, tense, p, rnd) {
   function add(f, w) { if (f && accepted.indexOf(f) < 0) cands.push({ f: f, w: w }); }
   var key = soundKey(correct[0]);
 
-  if (compound) {
+  var crossed = compound ? crossedTraps(v, tense, p, correct, accepted, rnd) : null;
+  if (crossed) cands = crossed.map(function (f, i) { return { f: f, w: 10 - i }; });
+  else if (compound) {
     var auxV = auxVerb(v.aux), otherAux = auxVerb(v.aux === 'être' ? 'avoir' : 'être');
     var auxForm = auxV.t[COMPOUND[tense]][p][0];
     var pf = ppForms(v), pp = correct[0].split(' ').slice(1).join(' ');
@@ -774,7 +839,8 @@ function makeQuestion(v, tense, p, rnd) {
   // Trois pièges : les mieux notés, au hasard à égalité.
   var seen = {};
   cands = cands.filter(function (c) { if (seen[c.f]) return false; seen[c.f] = 1; return true; });
-  cands.forEach(function (c) { c.r = c.w + rnd() * 0.9; });
+  if (!crossed) cands.forEach(function (c) { c.r = c.w + rnd() * 0.9; });
+  else cands.forEach(function (c) { c.r = c.w; });
   cands.sort(function (a, b) { return b.r - a.r; });
   var traps = cands.slice(0, 3).map(function (c) { return c.f; });
 

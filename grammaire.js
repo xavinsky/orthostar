@@ -147,7 +147,7 @@ rule('nomAdj', 1, 'Accord du nom et de l\'adjectif', 'gn', 'L\'adjectif s\'accor
   var good = a.f[formIndex(n[2], pl)], nom = pl ? n[1] : n[0];
   // Devant un adjectif au pluriel, « des » devient « de » : de petits chats.
   var det = pl ? (a.avant ? 'de' : 'des') : (n[2] === 'f' ? 'une' : 'un');
-  return Q('J\'ai vu ' + det + ' ' + (a.avant ? '___ ' + nom : nom + ' ___') + ' .', good, a.f);
+  return Q('J\'ai vu ' + det + ' ' + (a.avant ? '___ ' + nom + '.' : nom + ' ___ .'), good, a.f);
 });
 rule('eEr', 1, '-é / -er / -ez / -ait', 'e-er', 'On remplace par vendre ou vendu : vendre → -er (infinitif), vendu → -é (participe passé), vendez → -ez, vendait → -ait.', function (rnd) {
   var v = pick(ER, rnd), b = v[0].slice(0, -2), s = subjectSing(rnd);
@@ -167,7 +167,9 @@ rule('ce', 2, 'ce / se', 'homophones', 'Devant un verbe, si l\'on peut dire « m
     [cap(s.txt) + ' ___ ' + pick(['lève', 'lave', 'cache', 'promène', 'réveille', 'coiffe'], rnd) + ' ' + pick(['tôt', 'vite', 'dans le jardin'], rnd) + '.', 'se'],
     ['___ ' + n[0] + ' est à moi.', 'Ce'], ['Regarde ___ ' + n[0] + ' !', 'ce']
   ], rnd);
-  return Q(t[0], t[1], t[1] === 'Ce' ? ['Se', 'Ceux'] : t[1] === 'ce' ? ['se', 'ceux'] : ['ce', 'ceux']);
+  // Pas de « ceux » : il ne se prononce pas pareil, on l'écarte d'office et
+  // il laisse ce et se au centre des réponses.
+  return Q(t[0], t[1], t[1] === 'Ce' ? ['Se'] : t[1] === 'ce' ? ['se'] : ['ce']);
 });
 rule('ces', 2, 'ces / ses / c\'est / s\'est', 'homophones', 'ces : ceux-là ; ses : les siens ; c\'est : cela est ; s\'est : devant un participe (il s\'est levé, on peut dire « je me suis levé »).', function (rnd) {
   var s = subjectSing(rnd), n = pick(NOUNS, rnd);
@@ -190,7 +192,8 @@ rule('la', 2, 'la / là / l\'a', 'homophones', 'là (accent) : on peut dire « i
   return Q(t[0], t[1], ['la', 'là', 'l\'a', 'l\'as']);
 });
 rule('leur', 2, 'leur / leurs', 'homophones', 'Devant un verbe, leur est un pronom : il ne prend jamais de s. Devant un nom pluriel, le déterminant leurs s\'accorde.', function (rnd) {
-  var g = subjectPlur(rnd), n = pick(NOUNS, rnd);
+  // On range des objets et des vêtements, pas des animaux ni des jardins.
+  var g = subjectPlur(rnd), n = pickNoun({ ok: 'ov' }, rnd);
   var t = pick([
     ['Je ___ ' + pick(['parle souvent', 'donne un conseil', 'écris une lettre', 'téléphone ce soir'], rnd) + '.', 'leur'],
     [cap(g.txt) + ' rangent ___ ' + n[1] + '.', 'leurs'],
@@ -336,12 +339,15 @@ rule('ppPrDouble', 4, 'Participe passé des verbes pronominaux', 'pp', 'Elles se
   var w = pick(PRONO_COD, rnd), f = adj(w[0]);
   return Q(cap(s.txt) + ' ' + aux + ' ___ ' + w[1] + '.', f[0], f.slice(1));
 });
-var NUMBERS = [['quatre-vingts', ['quatre-vingt', 'quatres-vingts']], ['quatre-vingt-trois', ['quatre-vingts-trois', 'quatres-vingt-trois']],
-  ['deux cents', ['deux cent', 'deux cens']], ['trois cent douze', ['trois cents douze', 'trois cent douzes']],
-  ['cinq cents', ['cinq cent', 'cinq cens']], ['six cent vingt', ['six cents vingt', 'six cent vingts']],
-  ['deux mille', ['deux milles', 'deux mils']], ['trois mille cinq cents', ['trois milles cinq cents', 'trois mille cinq cent']],
-  ['quatre-vingt-dix', ['quatre-vingts-dix', 'quatres-vingt-dix']], ['huit cents', ['huit cent', 'huit cens']],
-  ['neuf cent un', ['neuf cents un', 'neuf cent uns']], ['mille deux cents', ['milles deux cents', 'mille deux cent']]];
+// Deux fautes sur deux mots différents et leur cumul (voir crossedTraps dans
+// conjugaison.js) ; ou des fautes sur le même mot, qui ne laissent rien deviner.
+var NUMBERS = [['quatre-vingts', ['quatre-vingt', 'quatres-vingts', 'quatres-vingt']],
+  ['quatre-vingt-trois', ['quatre-vingts-trois', 'quatres-vingt-trois', 'quatres-vingts-trois']],
+  ['deux cents', ['deux cent', 'deux cens']], ['trois cent douze', ['trois cents douze', 'trois cent douzes', 'trois cents douzes']],
+  ['cinq cents', ['cinq cent', 'cinq cens']], ['six cent vingt', ['six cents vingt', 'six cent vingts', 'six cents vingts']],
+  ['deux mille', ['deux milles', 'deux mils']], ['trois mille cinq cents', ['trois milles cinq cents', 'trois mille cinq cent', 'trois milles cinq cent']],
+  ['quatre-vingt-dix', ['quatre-vingts-dix', 'quatres-vingt-dix', 'quatres-vingts-dix']], ['huit cents', ['huit cent', 'huit cens']],
+  ['neuf cent un', ['neuf cents un', 'neuf cent uns', 'neuf cents uns']], ['mille deux cents', ['milles deux cents', 'mille deux cent', 'milles deux cent']]];
 rule('nombres', 4, 'vingt / cent / mille', 'gn', 'Vingt et cent prennent un s quand ils sont multipliés et ne sont pas suivis d\'un autre nombre (quatre-vingts, deux cents, mais deux cent dix). Mille est invariable.', function (rnd) {
   var x = pick(NUMBERS, rnd);
   return Q('Il y a ___ ' + pick(['personnes dans la salle', 'pages dans ce livre', 'kilomètres jusqu\'à la mer', 'élèves dans le collège'], rnd) + '.', x[0], x[1]);
@@ -369,7 +375,7 @@ rule('meme', 4, 'même / mêmes', 'gn', 'même s\'accorde quand il signifie « i
     ['Ils l\'ont fait ' + pick(['eux', 'elles'], rnd) + '-___ .', 'mêmes'], ['Nous l\'avons réparé nous-___ .', 'mêmes'],
     ['Il l\'a dit lui-___ .', 'même']
   ], rnd);
-  return Q(t[0], t[1], t[1] === 'Même' ? ['Mêmes', 'Mème'] : ['même', 'mêmes', 'mème']);
+  return Q(t[0], t[1], t[1] === 'Même' ? ['Mêmes', 'Mème', 'Mèmes'] : ['même', 'mêmes', 'mème', 'mèmes']);
 });
 // Seuls les adjectifs placés après le nom conviennent : l'adjectif suit le
 // dernier nom (« un manteau et une robe noirs », pas « … et une robe petits »).

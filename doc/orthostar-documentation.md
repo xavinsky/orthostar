@@ -88,7 +88,7 @@ En lexique et en grammaire, le niveau mesure la difficulté de la question. En c
 
 ### 3e. Pièges
 
-Les candidats sont notés, puis les trois mieux notés sont retenus, au hasard à égalité :
+Aux temps simples, les candidats sont notés, puis les trois mieux notés sont retenus, au hasard à égalité :
 
 1. **Formes qui se prononcent comme la bonne réponse**, en priorité : *finis / finit / finissent*, *chantai / chantais*, *aurai / aurais*. La proximité de prononciation est estimée par une clé simplifiée qui ignore les accents et les terminaisons muettes.
 2. **Confusions de temps** pour la même personne :
@@ -100,10 +100,13 @@ Les candidats sont notés, puis les trois mieux notés sont retenus, au hasard �
    - impératif et présent.
 3. **Fautes typiques de la famille du verbe** : cédille ou e après g oubliés, consonne doublée ou non, accent oublié ou mal orienté, y ou i, s / t / d finaux échangés.
 4. **Formes régularisées** : futur construit sur l'infinitif (*je voirai*), passé simple sur le modèle du 1er groupe ou avec la mauvaise voyelle (*il prena*, *il courit*), subjonctif construit sur le radical de l'imparfait (*qu'il faise*).
-5. **Temps composés** :
-   - mauvais auxiliaire (*il a parti*, *il est pris*) ;
-   - participe mal écrit (*il a prit*, *a chanter*, *a chantez*, *a chantait*) ;
-   - mauvais accord (*elles sont parti*, *ils ont prises*).
+5. **Temps composés** : les pièges sont croisés (voir plus bas).
+
+**Pièges croisés des temps composés.** Une réponse composée a deux parties, l'auxiliaire et le participe. Si chaque piège ne se trompait que sur une partie (*aurai été / serai été / aurais été / aura été*), la bonne réponse serait celle qui partage le plus avec les autres : l'auxiliaire juste reviendrait trois fois sur quatre, et on la trouverait sans connaître le verbe. Les quatre réponses croisent donc deux choix, chacun juste dans deux réponses sur quatre :
+- **le plus souvent (deux fois sur trois), le même auxiliaire partout** : auxiliaire au bon temps et à la bonne personne ou non, croisé avec un participe bien ou mal écrit (*aviez mangé / aviez mangait / … / …*, *serai parti / serai partit / serais parti / serais partit*) ;
+- **de temps en temps, avoir et être** : bon auxiliaire ou l'autre, croisé avec le participe ou avec le temps de l'auxiliaire (*auront été / seront été / auraient été / seraient été*, *serions allés / serions allé / aurions allés / aurions allé*).
+
+Les erreurs croisées : auxiliaire à un temps qu'on confond (*aurai / aurais*) ou à une autre personne qui se prononce pareil (*as / a*) ; mauvais auxiliaire (*il a parti*, *il est pris*) ; participe mal écrit (*il a prit*, *a chanter*, *a chantez*, *a chantait*) ; mauvais accord (*elles sont parti*, *ils ont prises*). Quand aucun croisement n'est possible, les pièges sont notés comme aux temps simples.
 
 Un piège n'est jamais une orthographe acceptée pour la question posée.
 
@@ -325,6 +328,7 @@ La liste combine deux sources :
 | Corpus de fautes | `donnees/wicopaco/` (`spelling_error-v3.xml`, `wrhc-fr_070101-sch1-v2.xml.gz`, page d'accueil archivée avec la licence) |
 | Statistiques de fautes | `outils/wicopaco_stats.py` → `donnees/wicopaco_stats.tsv` |
 | Clé de prononciation | `outils/phonetique.py` |
+| Pièges équilibrés | `outils/equilibre.py` |
 | Sélection et pièges | `outils/lexique_pieges.py` → `donnees/lexique_candidats.tsv` |
 | Définitions | `donnees/definitions_1.json` à `definitions_6.json` |
 | Propositions de nouveaux mots | `outils/lexique_construire.py` → `donnees/lexique_propositions.tsv` |
@@ -360,7 +364,9 @@ La liste combine deux sources :
 
 Les règles et leur sélection :
 - Un piège qui est un vrai mot de Lexique, sous n'importe quelle forme, est écarté. Un mot composé écrit en deux mots n'est pas proposé quand les deux mots existent séparément (*peut être*).
-- Chaque règle a un poids de plausibilité. Le script garde jusqu'à trois pièges, les mieux notés, en variant les règles.
+- Chaque règle a un poids de plausibilité. Le script classe les pièges, les mieux notés d'abord, en variant les règles.
+- **Pièges équilibrés** (`equilibre.py`) : la bonne réponse ne doit pas se deviner en comparant les propositions. Si chaque piège ne fait qu'une faute, à des endroits différents (*appeler / apeler / appeller*), la bonne réponse est celle qui ressemble le plus aux autres : à chaque endroit, la majorité des propositions a la bonne écriture. Le script retient donc deux fautes A et B à des endroits différents, et un troisième piège qui les cumule (*appeler / apeler / appeller / apeller*) : à chaque endroit, deux propositions ont la bonne écriture et deux la mauvaise. Un cumul qui serait un vrai mot est écarté (*emmener / emener / ammener* donnerait *amener*). Sans cumul possible, il garde des pièges qui ne laissent rien deviner (fautes au même endroit : *très / trés / tres*), sinon les trois meilleurs.
+- **Critère** : une proposition est « au centre » quand la somme de ses distances d'édition aux autres est strictement la plus petite. Les propositions sont devinables quand une bonne réponse est au centre ; `lexique_vers_js.py` le signale par un avertissement.
 - Un mot n'est retenu que s'il a au moins deux pièges crédibles.
 
 **Niveaux** : la difficulté d'un mot combine trois signaux, chacun ramené à son rang dans la liste (percentile) :
@@ -422,7 +428,7 @@ python3 -I outils/lexique_vers_js.py
 
 Le script vérifie le fichier, puis écrit `lexique-data.js` ; il suffit ensuite de recharger la page du jeu.
 - **Erreurs bloquantes** : colonnes manquantes, mot en double, niveau ou priorité invalide, mot absent des bonnes réponses, aucun piège, piège identique à une bonne réponse. En cas d'erreur, `lexique-data.js` n'est pas modifié.
-- **Avertissements** : moins de trois réponses proposées, définition qui contient le mot, règle inconnue.
+- **Avertissements** : moins de trois réponses proposées, bonne réponse devinable en comparant les propositions (section 10), définition qui contient le mot, règle inconnue.
 
 Les scripts de génération (section 10) n'écrivent jamais dans `lexique.tsv`.
 
