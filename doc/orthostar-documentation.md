@@ -432,8 +432,8 @@ Les scripts de génération (section 10) n'écrivent jamais dans `lexique.tsv`.
 
 `grammaire.js` décrit 32 règles, 8 par niveau. Chaque règle fabrique une phrase à trou à partir d'un vocabulaire tiré au hasard :
 - prénoms et groupes (*Léa*, *mon frère*, *les filles*, *mes cousins*), avec leur genre ;
-- noms avec leur pluriel et leur genre ;
-- adjectifs avec leurs quatre formes ;
+- noms avec leur pluriel, leur genre et leur sorte (animal, objet, vêtement, bâtiment, lieu, plante) ;
+- adjectifs avec leurs quatre formes, leur place et les sortes de noms qu'ils peuvent qualifier ;
 - verbes et compléments compatibles avec tous les sujets (*chanter dans la chorale*, *prendre le bus*) ;
 - participes passés avec leurs accords.
 
@@ -444,6 +444,9 @@ Les formes verbales viennent du moteur de conjugaison.
 - **Explication** : la règle et son astuce, avec un lien vers la page Grammaire du site Prépa dictée.
 - **Nom de la règle** : affiché dans une étiquette **seulement après la réponse**, pour ne pas mettre sur la voie.
 - **Une seule réponse juste** : les phrases sont construites pour qu'aucun piège ne soit correct aussi. Par exemple « Inès a rangé ___ propres jouets » (sinon « ces jouets » irait aussi), « J'ai vu des chatons ___ petits » plutôt que « Ils sont ___ petits » (où « tous », pronom, irait aussi), et pas d'« elles sont ___ émues » pour la même raison.
+- **Place de l'adjectif** : la plupart des adjectifs se mettent après le nom (couleur, forme, matière, participe : *une robe verte*, *une porte ouverte*). Quelques adjectifs courts et fréquents se mettent avant (*petit, grand, joli, long, beau, bon, vieux, jeune, gros*) : *un petit chat*, et au pluriel *de petits chats* (« des » devient « de » devant l'adjectif). Certains changent de sens selon la place (*un ancien élève* / *une maison ancienne*, *un grand homme* / *un homme grand*) : on ne les emploie que dans le sens voulu. Chaque adjectif porte sa place (`avant: true` s'il précède le nom) ; un adjectif placé avant ne commence pas par une voyelle, sinon le déterminant (*de* / *d'*, *beau* / *bel*) trahirait la réponse. Un adjectif qui qualifie plusieurs noms les suit : seuls les adjectifs placés après servent à cette règle.
+- **Sens** : un adjectif ou un participe ne qualifie que les noms qui lui conviennent (pas de *chien neuf* ni de *lampe ouverte*), d'après la sorte du nom ou une liste de noms.
+- **Relecture** : `node outils/grammaire_phrases.js [règle]` vérifie le vocabulaire (chaque adjectif a un nom possible, pas de voyelle initiale pour un adjectif placé avant) et écrit toutes les phrases que chaque règle peut produire, bonne réponse entre crochets. Une erreur bloque la publication.
 - **Indication** : quand la phrase demande de conjuguer, le verbe et le temps sont indiqués entre parenthèses (*(attendre, imparfait)*).
 
 | Niveau | Règles |
@@ -462,8 +465,9 @@ Les formes verbales viennent du moteur de conjugaison.
 - **Dépôt** : `xavinsky/orthostar` sur GitHub. Le site est publié par GitHub Pages à https://tekio.org/orthostar/.
 - **Workflow** `.github/workflows/pages.yml`, lancé à chaque push sur `main` :
   1. `python3 outils/lexique_vers_js.py` vérifie `lexique.tsv` et génère `lexique-data.js` ; une erreur dans le lexique bloque la publication ;
-  2. les fichiers du site sont copiés dans `_site/` (`index.html`, `*.js`, `style.css`) ;
-  3. `_site/` est publié.
+  2. `node outils/grammaire_phrases.js` vérifie le vocabulaire de grammaire ;
+  3. les fichiers du site sont copiés dans `_site/` (`index.html`, `*.js`, `style.css`) ;
+  4. `_site/` est publié.
 - **Fichiers ignorés par git** : `lexique-data.js` (généré) et `_site/` ; les sources brutes `donnees/lexique383/` et `donnees/wicopaco/` (117 Mo, à retélécharger, section 10).
 - **En local** : lancer `python3 -I outils/lexique_vers_js.py` avant d'ouvrir `index.html`.
 - **Liens vers le cours** : relatifs (`../prepa-dictee-brevet/…`). Ils fonctionnent en ligne (sites voisins sur tekio.org) et en local quand les dépôts `orthostar` et `prepa-dictee-brevet` sont côte à côte.

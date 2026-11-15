@@ -32,14 +32,29 @@ var NAMES = [['Léa', 'f'], ['Inès', 'f'], ['Chloé', 'f'], ['Emma', 'f'], ['ma
   ['Hugo', 'm'], ['Tom', 'm'], ['Lucas', 'm'], ['Nathan', 'm'], ['mon frère', 'm'], ['le voisin', 'm']];
 var GROUPS = [['les filles', 'f'], ['mes cousines', 'f'], ['les joueuses', 'f'], ['ses amies', 'f'],
   ['les garçons', 'm'], ['mes cousins', 'm'], ['les joueurs', 'm'], ['ses amis', 'm']];
-// Noms : [singulier, pluriel, genre].
-var NOUNS = [['chat', 'chats', 'm'], ['chien', 'chiens', 'm'], ['vélo', 'vélos', 'm'], ['livre', 'livres', 'm'],
-  ['jardin', 'jardins', 'm'], ['manteau', 'manteaux', 'm'], ['ballon', 'ballons', 'm'], ['sac', 'sacs', 'm'],
-  ['maison', 'maisons', 'f'], ['voiture', 'voitures', 'f'], ['robe', 'robes', 'f'], ['fleur', 'fleurs', 'f'],
-  ['chemise', 'chemises', 'f'], ['porte', 'portes', 'f'], ['valise', 'valises', 'f'], ['lampe', 'lampes', 'f']];
+// Noms : [singulier, pluriel, genre, sorte].
+// Sortes : a animal, o objet, v vêtement, b bâtiment, l lieu, p plante.
+var NOUNS = [['chat', 'chats', 'm', 'a'], ['chien', 'chiens', 'm', 'a'], ['vélo', 'vélos', 'm', 'o'], ['livre', 'livres', 'm', 'o'],
+  ['jardin', 'jardins', 'm', 'l'], ['manteau', 'manteaux', 'm', 'v'], ['ballon', 'ballons', 'm', 'o'], ['sac', 'sacs', 'm', 'o'],
+  ['maison', 'maisons', 'f', 'b'], ['voiture', 'voitures', 'f', 'o'], ['robe', 'robes', 'f', 'v'], ['fleur', 'fleurs', 'f', 'p'],
+  ['chemise', 'chemises', 'f', 'v'], ['porte', 'portes', 'f', 'o'], ['valise', 'valises', 'f', 'o'], ['lampe', 'lampes', 'f', 'o']];
+// Un adjectif (ou participe) qualifie seulement les noms dont la sorte figure
+// dans « ok » (lettres de sorte, ou liste de noms précis), pour éviter les
+// phrases absurdes (« un chien neuf », « une lampe ouverte »).
+function fits(a, n) { return typeof a.ok === 'string' ? a.ok.indexOf(n[3]) >= 0 : a.ok.indexOf(n[0]) >= 0; }
+function pickNoun(a, rnd) { return pick(NOUNS.filter(function (n) { return fits(a, n); }), rnd); }
 // Adjectifs dont le masculin et le féminin s'écrivent différemment.
-var ADJS = [adj('petit'), adj('grand'), adj('noir'), adj('joli'), adj('vert'), adj('gris', 'grise'), adj('lourd'),
-  adj('neuf', 'neuve'), adj('long', 'longue'), adj('blanc', 'blanche'), adj('ancien', 'ancienne'), adj('léger', 'légère')];
+// Place : en français l'adjectif se met en général après le nom (couleur,
+// forme, matière, participe…) ; quelques adjectifs courts et fréquents se
+// mettent avant (petit, grand, joli, long, beau, bon, vieux…). Un adjectif placé
+// avant ne doit pas commencer par une voyelle : le déterminant (« de » au
+// pluriel, bel / vieil / nouvel) en dépendrait et trahirait la réponse.
+var ADJS = [
+  { f: adj('petit'), avant: true, ok: 'aovblp' }, { f: adj('grand'), avant: true, ok: 'aovblp' },
+  { f: adj('joli'), avant: true, ok: 'aovblp' }, { f: adj('long', 'longue'), avant: true, ok: 'v' },
+  { f: adj('noir'), ok: 'aov' }, { f: adj('vert'), ok: 'ov' }, { f: adj('gris', 'grise'), ok: 'aovb' },
+  { f: adj('blanc', 'blanche'), ok: 'aovbp' }, { f: adj('lourd'), ok: 'ov' }, { f: adj('léger', 'légère'), ok: 'ov' },
+  { f: adj('neuf', 'neuve'), ok: 'ovb' }, { f: adj('ancien', 'ancienne'), ok: 'ob' }];
 // Adjectifs pour des personnes.
 var PADJS = [adj('fatigué'), adj('content'), adj('prêt'), adj('inquiet', 'inquiète'), adj('fier', 'fière'),
   adj('heureux', 'heureuse', 'heureux'), adj('surpris', 'surprise'), adj('malade', 'malade')];
@@ -128,10 +143,11 @@ rule('sujetVerbe', 1, 'Accord du sujet et du verbe', 'accords', 'Le verbe s\'acc
   return Q(cap(s.txt) + ' ___ ' + vp[1] + '. (' + vp[0] + ', ' + CONJ.TENSES[tense].name.toLowerCase() + ')', good, verbTraps(vp[0], tense, s.p));
 });
 rule('nomAdj', 1, 'Accord du nom et de l\'adjectif', 'gn', 'L\'adjectif s\'accorde en genre et en nombre avec le nom qu\'il qualifie.', function (rnd) {
-  var n = pick(NOUNS, rnd), a = pick(ADJS, rnd), pl = rnd() < 0.6;
-  var det = pl ? 'des' : (n[2] === 'f' ? 'une' : 'un');
-  var good = a[formIndex(n[2], pl)];
-  return Q('J\'ai vu ' + det + ' ' + (pl ? n[1] : n[0]) + ' ___ .', good, a);
+  var a = pick(ADJS, rnd), n = pickNoun(a, rnd), pl = rnd() < 0.6;
+  var good = a.f[formIndex(n[2], pl)], nom = pl ? n[1] : n[0];
+  // Devant un adjectif au pluriel, « des » devient « de » : de petits chats.
+  var det = pl ? (a.avant ? 'de' : 'des') : (n[2] === 'f' ? 'une' : 'un');
+  return Q('J\'ai vu ' + det + ' ' + (a.avant ? '___ ' + nom : nom + ' ___') + ' .', good, a.f);
 });
 rule('eEr', 1, '-é / -er / -ez / -ait', 'e-er', 'On remplace par vendre ou vendu : vendre → -er (infinitif), vendu → -é (participe passé), vendez → -ez, vendait → -ait.', function (rnd) {
   var v = pick(ER, rnd), b = v[0].slice(0, -2), s = subjectSing(rnd);
@@ -273,12 +289,13 @@ rule('pronomCod', 3, 'Pronom complément devant le verbe', 'accords', 'Dans « j
   var traps = [conj(o[0], tense, 5)].concat(verbTraps(o[0], tense, ps[0]));
   return Q(o[1] + ', ' + ps[1] + ' les ___ chaque ' + pick(['jour', 'semaine', 'matin'], rnd) + '. (' + o[0] + ', ' + CONJ.TENSES[tense].name.toLowerCase() + ')', good, traps);
 });
-var COLORS = [[adj('vert'), true], [adj('noir'), true], [adj('bleu'), true], [adj('gris', 'grise'), true], [adj('blanc', 'blanche'), true],
-  [adj('rose', 'rose'), true], [adj('mauve', 'mauve'), true], [['orange', 'orange', 'orange', 'orange'], false],
-  [['marron', 'marron', 'marron', 'marron'], false], [['bleu clair', 'bleu clair', 'bleu clair', 'bleu clair'], false],
-  [['vert foncé', 'vert foncé', 'vert foncé', 'vert foncé'], false]];
+// [formes, s'accorde, sortes de noms possibles]
+var COLORS = [[adj('vert'), true, 'ovp'], [adj('noir'), true, 'aov'], [adj('bleu'), true, 'ovp'], [adj('gris', 'grise'), true, 'aovb'],
+  [adj('blanc', 'blanche'), true, 'aovbp'], [adj('rose', 'rose'), true, 'ovp'], [adj('mauve', 'mauve'), true, 'ovp'],
+  [['orange', 'orange', 'orange', 'orange'], false, 'ovp'], [['marron', 'marron', 'marron', 'marron'], false, 'aov'],
+  [['bleu clair', 'bleu clair', 'bleu clair', 'bleu clair'], false, 'ov'], [['vert foncé', 'vert foncé', 'vert foncé', 'vert foncé'], false, 'ov']];
 rule('couleurs', 3, 'Adjectifs de couleur', 'gn', 'Une couleur simple s\'accorde (des robes vertes), sauf si elle vient d\'un nom (orange, marron) ou si elle est composée (bleu clair) ; rose et mauve s\'accordent.', function (rnd) {
-  var c = pick(COLORS, rnd), n = pick(NOUNS, rnd), good = c[0][formIndex(n[2], true)];
+  var c = pick(COLORS, rnd), n = pickNoun({ ok: c[2] }, rnd), good = c[0][formIndex(n[2], true)];
   var traps = c[1] ? c[0] : [good + 's', good.replace(' ', 's ') + (/ /.test(good) ? '' : 'e'), good.replace(/ (\S+)$/, 's $1s')];
   if (c[0][0] === 'bleu clair') traps = ['bleus clairs', 'bleues claires', 'bleu claires'];
   if (c[0][0] === 'vert foncé') traps = ['verts foncés', 'vertes foncées', 'vert foncées'];
@@ -354,24 +371,33 @@ rule('meme', 4, 'même / mêmes', 'gn', 'même s\'accorde quand il signifie « i
   ], rnd);
   return Q(t[0], t[1], t[1] === 'Même' ? ['Mêmes', 'Mème'] : ['même', 'mêmes', 'mème']);
 });
+// Seuls les adjectifs placés après le nom conviennent : l'adjectif suit le
+// dernier nom (« un manteau et une robe noirs », pas « … et une robe petits »).
 rule('adjPlusieurs', 4, 'Adjectif qui qualifie plusieurs noms', 'gn', 'Un adjectif qui qualifie plusieurs noms se met au pluriel, et au masculin si l\'un des noms est masculin.', function (rnd) {
-  var a = pick(ADJS, rnd);
   var t = pick([
-    ['Un ' + pick(['manteau', 'pantalon', 'chapeau'], rnd) + ' et une ' + pick(['robe', 'chemise', 'veste'], rnd) + ' ___ .', 2],
-    ['Une ' + pick(['robe', 'chemise', 'veste'], rnd) + ' et une ' + pick(['jupe', 'écharpe', 'casquette'], rnd) + ' ___ .', 3],
-    ['Un ' + pick(['vélo', 'ballon', 'sac'], rnd) + ' et un ' + pick(['livre', 'cahier', 'stylo'], rnd) + ' ___ .', 2]
+    ['Un ' + pick(['manteau', 'pantalon', 'chapeau'], rnd) + ' et une ' + pick(['robe', 'chemise', 'veste'], rnd) + ' ___ .', 2, 'v'],
+    ['Une ' + pick(['robe', 'chemise', 'veste'], rnd) + ' et une ' + pick(['jupe', 'écharpe', 'casquette'], rnd) + ' ___ .', 3, 'v'],
+    ['Un ' + pick(['vélo', 'ballon', 'sac'], rnd) + ' et un ' + pick(['livre', 'cahier', 'stylo'], rnd) + ' ___ .', 2, 'o']
   ], rnd);
-  return Q(t[0], a[t[1]], a);
+  var a = pick(ADJS.filter(function (x) { return !x.avant && x.ok.indexOf(t[2]) >= 0; }), rnd);
+  return Q(t[0], a.f[t[1]], a.f);
 });
 var MULTI = [['Toi et moi', 3], ['Mon frère et moi', 3], ['Léa et moi', 3], ['Toi et Léa', 4], ['Toi et ton frère', 4], ['Hugo et Léa', 5], ['Mes parents et ma sœur', 5]];
 rule('sujetsMulti', 4, 'Sujets de personnes différentes', 'accords', 'Plusieurs sujets : toi et moi = nous ; toi et lui = vous ; lui et elle = ils.', function (rnd) {
   var m = pick(MULTI, rnd), vp = pick(VPHR, rnd), tense = pick(['present', 'imparfait', 'futur'], rnd);
   return Q(m[0] + ' ___ ' + vp[1] + '. (' + vp[0] + ', ' + CONJ.TENSES[tense].name.toLowerCase() + ')', conj(vp[0], tense, m[1]), verbTraps(vp[0], tense, m[1]));
 });
-var PP_SEUL = [[adj('fermé'), 'fermer'], [adj('cassé'), 'casser'], [adj('oublié'), 'oublier'], [adj('abandonné'), 'abandonner'],
-  [adj('perdu'), 'perdre'], [adj('ouvert'), 'ouvrir'], [adj('peint'), 'peindre'], [adj('écrit'), 'écrire']];
+// [formes, infinitif, noms possibles]
+var PP_SEUL = [[adj('fermé'), 'fermer', ['livre', 'sac', 'maison', 'voiture', 'porte', 'valise']],
+  [adj('cassé'), 'casser', ['vélo', 'ballon', 'voiture', 'porte', 'valise', 'lampe']],
+  [adj('oublié'), 'oublier', ['livre', 'manteau', 'ballon', 'sac', 'robe', 'chemise', 'valise']],
+  [adj('abandonné'), 'abandonner', ['chat', 'chien', 'vélo', 'jardin', 'maison', 'voiture', 'valise']],
+  [adj('perdu'), 'perdre', ['chat', 'chien', 'livre', 'manteau', 'ballon', 'sac', 'valise']],
+  [adj('ouvert'), 'ouvrir', ['livre', 'sac', 'maison', 'voiture', 'porte', 'valise']],
+  [adj('peint'), 'peindre', ['vélo', 'maison', 'porte', 'lampe']],
+  [adj('déchiré'), 'déchirer', ['livre', 'manteau', 'sac', 'robe', 'chemise']]];
 rule('ppSeul', 4, 'Participe passé employé seul', 'pp', 'Employé sans auxiliaire, le participe passé s\'accorde comme un adjectif avec le nom auquel il se rapporte.', function (rnd) {
-  var p = pick(PP_SEUL, rnd), n = pick(NOUNS, rnd), pl = rnd() < 0.6;
+  var p = pick(PP_SEUL, rnd), n = pickNoun({ ok: p[2] }, rnd), pl = rnd() < 0.6;
   var det = pl ? 'des' : (n[2] === 'f' ? 'une' : 'un');
   var traps = p[0].slice();
   if (/er$/.test(p[1])) traps.push(p[1]);
@@ -386,6 +412,6 @@ function make(r, rnd) {
   return q;
 }
 
-var api = { RULES: RULES, make: make };
+var api = { RULES: RULES, make: make, NOUNS: NOUNS, ADJS: ADJS, fits: fits };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.GRAM = api;
 })(this);
