@@ -176,7 +176,7 @@
       '<p>' + toggleHtml('sc-createform', 'Créer mon profil en ligne') + '</p>' +
       formHtml('sc-createform',
         '<p><label>Pseudo <input id="sc-nick" maxlength="20" value="' + esc(suggestedNickname(localUser)) + '"></label> <span class="sc-note">lettres et chiffres, 20 au plus</span></p>' +
-        '<p><label>Description <input id="sc-desc" maxlength="40" size="28"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
+        '<p><label>Description <input id="sc-desc" maxlength="40" size="28" value="' + esc(root.PlayerUI ? root.PlayerUI.descriptionOf(localUser) : '') + '"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
         (host.category ? '<fieldset id="sc-catset" style="border:1px solid #888;border-radius:6px;margin:0 0 8px"><legend>Je suis (obligatoire)</legend>' +
           '<label><input type="radio" name="sc-cat" value="1"> ' + categoryIcon(1) + 'collégien ou étranger</label> ' +
           '<label><input type="radio" name="sc-cat" value="2"> ' + categoryIcon(2) + 'lycéen ou adulte</label>' +

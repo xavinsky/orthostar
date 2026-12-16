@@ -56,7 +56,8 @@
   function select(name) { try { root.localStorage.setItem(SELECTED_KEY, name); } catch (e) { /* stockage indisponible */ } }
 
   /** Crée le joueur dans tous les jeux, au format des jeux, et le sélectionne. */
-  function create(name, category) {
+  var DESCRIPTION_KEY = 'edustar:description:';
+  function create(name, category, description) {
     if (!name) throw new Error('Indique un pseudo.');
     if (!CATEGORIES[category]) throw new Error('Choisis ta catégorie : collégien ou adulte.');
     if (players().some(function (n) { return same(n, name); })) throw new Error('Ce pseudo existe déjà sur ce navigateur.');
@@ -68,7 +69,12 @@
       write(game + ':profile:' + name, { category: category });
       if (!root.localStorage.getItem(game + ':leaderboard:' + name)) write(game + ':leaderboard:' + name, { name: name, category: category, totalStars: 0 });
     });
+    if (description) { try { root.localStorage.setItem(DESCRIPTION_KEY + name, description); } catch (e) { /* stockage indisponible */ } }
     select(name);
+  }
+
+  function descriptionOf(name) {
+    try { return root.localStorage.getItem(DESCRIPTION_KEY + name) || ''; } catch (e) { return ''; }
   }
 
   function configure(next) { options = Object.assign({ games: [] }, next); }
@@ -112,20 +118,22 @@
     var doc = root.document;
     var form = doc.createElement('form');
     form.style.cssText = 'margin:.5rem 0;display:grid;gap:.4rem;max-width:28rem;border:1px solid #888;border-radius:8px;padding:8px 12px;background:rgba(127,127,127,.08)';
-    form.innerHTML = '<label>Pseudo du joueur <input type="text" maxlength="20" autocomplete="off" placeholder="Mon pseudo" class="' + esc(options.inputClass || '') + '"></label>' +
-      '<div><span>Je suis : </span>' + Object.keys(CATEGORIES).map(function (c) {
-        return '<label><input type="radio" name="pu-cat" value="' + c + '"> ' + esc(CATEGORIES[c]) + '</label> ';
+    var icon = root.ScoringUI && root.ScoringUI.categoryIcon;
+    form.innerHTML = '<label>Pseudo du joueur <input type="text" name="pu-nick" maxlength="20" autocomplete="off" placeholder="Mon pseudo" class="' + esc(options.inputClass || '') + '"></label>' +
+      '<label>Description <input type="text" name="pu-desc" maxlength="40" autocomplete="off" placeholder="Facultative, visible dans les groupes" class="' + esc(options.inputClass || '') + '"></label>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:.2rem .8rem;align-items:center"><span>Je suis (obligatoire) :</span>' + Object.keys(CATEGORIES).map(function (c) {
+        return '<label style="display:inline-flex;align-items:center;gap:.25rem"><input type="radio" name="pu-cat" value="' + c + '"> ' + (icon ? icon(Number(c)) : '') + esc(CATEGORIES[c]) + '</label>';
       }).join('') + '</div>' +
       '<div><button type="submit" class="' + esc(options.primaryClass || '') + '">Créer le joueur</button></div><p style="margin:0;color:#b3261e;font-weight:600"></p>';
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var chosen = form.querySelector('input[name="pu-cat"]:checked');
-      try { create(form.querySelector('input[type=text]').value.trim(), chosen ? Number(chosen.value) : 0); }
+      try { create(form.elements['pu-nick'].value.trim(), chosen ? Number(chosen.value) : 0, form.elements['pu-desc'].value.trim()); }
       catch (error) { form.querySelector('p').textContent = error.message; return; }
       pick(selected());
     });
     box.appendChild(form);
-    form.querySelector('input[type=text]').focus();
+    form.elements['pu-nick'].focus();
   }
 
   /** Bloc « Joueur » : joueur sélectionné (avec modification), choix d'un autre joueur, nouveau joueur. */
@@ -178,5 +186,5 @@
     element.appendChild(box);
   }
 
-  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, create: create, render: render, renderOnline: renderOnline };
+  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, descriptionOf: descriptionOf, create: create, render: render, renderOnline: renderOnline };
 })(typeof window !== 'undefined' ? window : globalThis);
