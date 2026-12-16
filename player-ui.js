@@ -41,7 +41,7 @@
     '.pu-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:.3rem 0}' +
     '.pu-player{font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px;border:2px solid var(--pu-line);border-radius:10px;background:var(--pu-surface);color:inherit}' +
     '.pu-player:hover{border-color:var(--pu-accent);transform:translateY(-1px)}' +
-    '.pu-pen:first-of-type{margin-left:auto}.pu-pen{font:inherit;font-size:1.2em;line-height:1;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.18);color:#fff;cursor:pointer}.pu-pen:hover{background:rgba(255,255,255,.35)}' +
+    '.pu-pen:first-of-type{margin-left:auto}.pu-pen{font:inherit;font-size:1.2em;line-height:1;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.18);color:#fff;cursor:pointer}.pu-pen:hover{background:rgba(255,255,255,.35)}.pu-edit{background:#fff;border-color:#fff;display:inline-flex;align-items:center;justify-content:center;padding:0}.pu-edit:hover{background:#fff7d6}' +
     '.pu-player.on{background:var(--pu-accent);border-color:var(--pu-accent);color:#fff;cursor:default}.pu-player.on:hover{transform:none}.pu-player.on small{opacity:.9}' +
     '.pu-player img{flex:none;margin:0}' +
     '.pu-player strong{display:block}.pu-player small{display:block;opacity:.75}' +
@@ -54,6 +54,8 @@
     style.textContent = CSS;
     root.document.head.appendChild(style);
   }
+  // Crayon jaune dessiné (visible sur le fond bleu de la carte).
+  var PENCIL = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 21l1.2-5L16 4.2a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8 20 3 21z" fill="#f7c325" stroke="#7a5a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M15 5.2l3.8 3.8" stroke="#7a5a00" stroke-width="1.2"/><path d="M3 21l1.2-5 3.8 3.8L3 21z" fill="#f3d9a4" stroke="#7a5a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l.6-2.5 1.9 1.9L3 21z" fill="#333"/></svg>';
   function icon(category, size) { return root.ScoringUI && root.ScoringUI.categoryIcon ? root.ScoringUI.categoryIcon(category, size) : ''; }
   function malus(category) { return HANDICAP[category] ? 'Malus : −' + HANDICAP[category] + ' étoile par exercice' : 'Sans malus'; }
 
@@ -218,7 +220,8 @@
           card.className = 'pu-player on';
           card.setAttribute('aria-current', 'true');
           card.innerHTML = inner;
-          var pen = button('✎', 'pu-pen', function () { editProfile(current); });
+          var pen = button('', 'pu-pen pu-edit', function () { editProfile(current); });
+          pen.innerHTML = PENCIL;
           pen.title = 'Modifier mon pseudo et ma description';
           pen.setAttribute('aria-label', 'Modifier mon pseudo et ma description');
           card.appendChild(pen);
