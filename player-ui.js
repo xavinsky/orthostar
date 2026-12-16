@@ -111,7 +111,8 @@
     try { return root.localStorage.getItem(DESCRIPTION_KEY + name) || ''; } catch (e) { return ''; }
   }
 
-  function configure(next) { options = Object.assign({ games: [] }, next); }
+  // Les réglages s'ajoutent aux précédents : le menu peut déclarer les jeux sans effacer les actions de la page.
+  function configure(next) { options = Object.assign({ games: [] }, options, next); }
 
   function button(label, cls, onClick) {
     var b = root.document.createElement('button');
