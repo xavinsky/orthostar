@@ -1175,5 +1175,7 @@ function openOnlineScores(localUser) {
 }
 
 window.JEUX = { showTab: showTab };
+// Remet à jour l'entrée de classement de chaque joueur connu (étoiles et mois courants), lue par EduStar.
+state.knownPlayers.forEach(updateLeaderboard);
 refreshProfileLabel();
 })();
