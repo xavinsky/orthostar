@@ -961,8 +961,12 @@ function hasPlayer() { var n = state.player.trim(); return !!n && state.knownPla
 
 /* Adopte le joueur sélectionné dans le bloc « Joueur » (partagé avec EduStar et les autres jeux). */
 function adoptPlayer(name) {
+  // Joueur créé dans EduStar ou un autre jeu : il est inscrit ici avec sa catégorie.
+  var category = loadCategory(name) || (window.PlayerUI && window.PlayerUI.categoryOf(name)) || null;
+  if (category && !loadCategory(name)) saveCategory(name, category);
   state.knownPlayers = loadKnownPlayers();
-  state.player = name; state.category = loadCategory(name);
+  if (category && state.knownPlayers.indexOf(name) < 0) { state.knownPlayers.push(name); saveKnownPlayers(state.knownPlayers); }
+  state.player = name; state.category = category;
   state.records = loadRecords(name); saveRecords(name, state.records);
   refreshProfileLabel();
 }
