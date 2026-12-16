@@ -293,8 +293,8 @@ function renderPlayerSelect() {
   state.screen = 'player';
   app.innerHTML =
     '<h2>Qui joue ?</h2>' +
-    '<div class="field"><label for="nameInput">Nom du joueur</label>' +
-    '<input type="text" id="nameInput" class="text-input" placeholder="Mon nom" autocomplete="off" value="' + esc(state.player) + '">' +
+    '<div class="field"><label for="nameInput">Pseudo du joueur</label>' +
+    '<input type="text" id="nameInput" class="text-input" placeholder="Mon pseudo" autocomplete="off" value="' + esc(state.player) + '">' +
     (state.knownPlayers.length ? '<div class="players">' + state.knownPlayers.map(function (p) {
       return '<button type="button" class="btn player-btn" data-name="' + esc(p) + '">' + esc(p) + '</button>';
     }).join('') + '</div>' : '') +

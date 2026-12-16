@@ -2,7 +2,7 @@
  * restauration. Il s'appuie sur window.Scoring (client généré) et sur un adaptateur fourni par le jeu :
  *
  *   ScoringUI.configure({
- *     getLocalUser: function () { return nom du joueur local courant, ou '' },
+ *     getLocalUser: function () { return pseudo du joueur local courant, ou '' },
  *     category: function () { return 1 (collégien ou étranger) ou 2 (lycéen ou adulte), facultatif : icône dans les classements },
  *     metrics: [{ id: 'stars', label: "Total d'étoiles", value: function () { return entier (ou promesse) } }, ...],
  *     // Une page qui réunit plusieurs jeux (EduStar) précise le jeu de chaque mesure (`game`) et, quand deux mesures ont la
@@ -40,7 +40,7 @@
     version_refused: 'Cette version du jeu est trop ancienne : recharge la page.',
     daily_limit_reached: "Limite du jour atteinte.",
     no_backup: 'Aucune sauvegarde pour cet identifiant.',
-    user_exists: 'Un autre joueur porte déjà ce nom sur cet appareil.',
+    user_exists: 'Un autre joueur porte déjà ce pseudo sur cet appareil.',
     unknown_group: "Tu n'as pas rejoint ce groupe.",
     unknown_user: "Crée d'abord ton profil en ligne.",
     not_ready: 'Scores en ligne pas encore prêts : réessaie.'
@@ -151,14 +151,14 @@
     return '<h3>J\'ai déjà un compte</h3>' +
       '<p class="sc-note">Sur l\'ancien appareil, ouvre « Scores en ligne » et relève l\'identifiant du joueur. Il faut y avoir fait au moins une sauvegarde.</p>' +
       '<p><label>Identifiant <input id="sc-rid" size="24" autocomplete="off"></label></p>' +
-      '<p><label>Nom du joueur sur cet appareil <input id="sc-rname" maxlength="40" value="' + esc(localUser) + '"></label></p>' +
+      '<p><label>Pseudo du joueur sur cet appareil <input id="sc-rname" maxlength="40" value="' + esc(localUser) + '"></label></p>' +
       '<button type="button" id="sc-restore">Restaurer</button>';
   }
 
   function bindRestore() {
     on('sc-restore', async function () {
       var id = $('sc-rid').value.trim(), name = $('sc-rname').value.trim();
-      if (!name) { status('Indique un nom de joueur.', 'err'); return; }
+      if (!name) { status('Indique un pseudo.', 'err'); return; }
       var result = await root.Scoring.restoreUser(name, id);
       await host.restore(name, result.data, result);
       activeUser = name;
@@ -213,7 +213,7 @@
     var S = root.Scoring, st = S.state(localUser), groups = S.groups(localUser), names = groups.map(function (g) { return g.group_name; });
     var chosen = lastGroup(names);
     var html = '<h3>Mon profil</h3>' +
-      '<p>Pseudo : <b>' + esc(st.nickname) + '</b></p>' +
+      '<p><label>Pseudo <input id="sc-nick" maxlength="20" size="20" value="' + esc(st.nickname) + '"></label></p>' +
       '<p><label>Description <input id="sc-desc" maxlength="40" size="28" value="' + esc(st.description) + '"></label> ' +
       '<button type="button" id="sc-savedesc" class="sc-quiet">Enregistrer</button></p>' +
       '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
@@ -254,8 +254,8 @@
     body.innerHTML = html;
 
     on('sc-savedesc', async function () {
-      S.updateProfile(localUser, { description: $('sc-desc').value.trim() });
-      status('Description enregistrée.', 'ok');
+      S.updateProfile(localUser, { nickname: $('sc-nick').value.trim(), description: $('sc-desc').value.trim() });
+      status('Pseudo et description enregistrés : ils changent dans les groupes au prochain partage de score.', 'ok');
     });
     var pidShown = false;
     on('sc-showpid', async function () {
