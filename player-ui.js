@@ -205,11 +205,6 @@
       box.appendChild(none);
     }
     if (all.length) {
-      var label = doc.createElement('div');
-      label.className = 'muted';
-      label.style.marginTop = '.4rem';
-      label.textContent = 'Joueurs de ce navigateur';
-      box.appendChild(label);
       var row = doc.createElement('div');
       row.className = 'pu-players';
       all.forEach(function (name) {
