@@ -170,7 +170,7 @@ On ne change pas de joueur depuis l'onglet Jouer : c'est le bouton « Changer de
 - Les règles du jeu en donnent un exemple (« Le prochain exercice conseillé »).
 
 ### Automatique ou choisir un exercice
-En haut de l'écran de jeu, un sélecteur propose **Automatique** (l'encadré de l'exercice conseillé, avec le bouton 🎲 pour en tirer un autre) ou **Choisir un exercice** (la rubrique, les niveaux et le facteur de risque décrits ci-dessous). On arrive en mode automatique ; VerbStar fonctionne de la même façon.
+En haut de l'écran de jeu, un sélecteur propose **Automatique** (l'encadré de l'exercice conseillé, avec le bouton 🎲 pour en tirer un autre et le bouton « ＋ ★ Plus difficile » pour ajouter une étoile à la proposition) ou **Choisir un exercice** (la rubrique, les niveaux et le facteur de risque décrits ci-dessous). On arrive en mode automatique ; VerbStar fonctionne de la même façon.
 
 ### Rubriques
 - Choix unique parmi quatre cases : Lexique, Conjugaison, Grammaire, ou **Toutes les rubriques**. On ne peut pas en combiner deux. Aucune n'est choisie à l'ouverture.

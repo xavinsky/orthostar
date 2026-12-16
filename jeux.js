@@ -343,7 +343,8 @@ function renderSetup() {
     '<div class="risk-preview"><span class="gain">Bonne réponse <b id="gainPreview">+' + gl.gain + '</b></span>' +
     '<span class="loss">Mauvaise réponse <b id="lossPreview">−' + gl.loss + '</b></span></div></div>' +
     '<div class="actions"><button class="btn primary big-btn" id="startBtn" type="button">Commencer</button>' +
-    '<button class="btn ghost" id="suggestBtn" type="button" title="Tirer un autre exercice conseillé">🎲 Tirer un exo</button></div>' +
+    '<button class="btn ghost" id="suggestBtn" type="button" title="Tirer un autre exercice conseillé">🎲 Tirer un exo</button>' +
+    '<button class="btn ghost" id="harderBtn" type="button" title="Ajouter une étoile : plus de risque, plus de mérite">＋ ★ Plus difficile</button></div>' +
     challengeBoxHtml();
 
   Array.prototype.forEach.call(document.querySelectorAll('#modeSwitch button'), function (b) {
@@ -354,6 +355,10 @@ function renderSetup() {
   });
 
   $('suggestBtn').addEventListener('click', applySuggestion);
+  $('harderBtn').addEventListener('click', function () {
+    var cur = STAR_FACTORS.filter(function (x) { return x.factor === state.factor; })[0];
+    if (cur && cur.stars < 5) { state.factor = factorForStars(cur.stars + 1); refreshFactor(); }
+  });
   Array.prototype.forEach.call(document.querySelectorAll('#kindPicker .chip'), function (b) {
     b.addEventListener('click', function () { state.pickSource = 'custom'; state.kindSel = b.getAttribute('data-k'); refreshSetup(); });
   });
@@ -373,6 +378,7 @@ function showSetupMode(m) {
   $('autoPanel').hidden = m !== 'auto';
   $('choosePanel').hidden = m !== 'choose';
   $('suggestBtn').hidden = m !== 'auto';
+  $('harderBtn').hidden = m !== 'auto';
 }
 
 // Sélections de niveaux autorisées : un seul niveau, ou tous les niveaux.
@@ -398,6 +404,7 @@ function refreshSummary() {
     return;
   }
   var opt = STAR_FACTORS.filter(function (x) { return x.factor === state.factor; })[0];
+  $('harderBtn').disabled = opt.stars >= 5;
   $('pickSummary').innerHTML = '<span class="combo">' + comboHtml(kinds, levels) + '</span> ' +
     '<span class="star-glyphs has">' + starGlyphs(opt.stars - handicap(), maxStars(handicap())) + '</span> <span class="muted">(×' + state.factor + ')</span>' +
     (state.pickSource === 'max' ? '<div class="muted">Toutes les lignes ont le maximum d\'étoiles. Bravo ! Choisis librement un exercice.</div>' : '');
