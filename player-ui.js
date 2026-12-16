@@ -41,6 +41,7 @@
     '.pu-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:.3rem 0}' +
     '.pu-player{font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px;border:2px solid var(--pu-line);border-radius:10px;background:var(--pu-surface);color:inherit}' +
     '.pu-player:hover{border-color:var(--pu-accent);transform:translateY(-1px)}' +
+    '.pu-player.on{background:var(--pu-accent);border-color:var(--pu-accent);color:#fff;cursor:default}.pu-player.on:hover{transform:none}.pu-player.on small{opacity:.9}' +
     '.pu-player img{flex:none;margin:0}' +
     '.pu-player strong{display:block}.pu-player small{display:block;opacity:.75}' +
     '.pu-msg{margin:0;color:#b3261e;font-weight:600}';
@@ -192,49 +193,52 @@
     var box = doc.createElement('section');
     box.className = 'pu-block';
     box.style.cssText = 'margin:.5rem 0 1rem';
-    var head = doc.createElement('div');
-    if (current) {
-      var category = categoryOf(current), icons = root.ScoringUI && root.ScoringUI.categoryIcon;
-      head.innerHTML = '<div class="pu-who" style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap"><h2 style="margin:0;display:flex;align-items:center;gap:.25rem">' +
-        (icons ? icons(category) : '') + esc(current) + '</h2></div>' +
-        '<div class="muted">' + (category ? esc(CATEGORIES[category]) : '') + '</div>';
-      if (!locked) head.querySelector('.pu-who').appendChild(button('Se déconnecter', options.ghostClass, logout));
-      var edit = button('Modifier mon pseudo et ma description', options.ghostClass, function () { editProfile(current); });
-      edit.style.marginTop = '.4rem';
-      head.appendChild(edit);
-    } else {
-      head.innerHTML = '<h2 style="margin:0">Choisis un joueur</h2>' +
-        (all.length ? '' : '<p class="muted">Aucun joueur sur ce navigateur pour le moment : crée le premier.</p>');
+    var title = doc.createElement('h2');
+    title.style.margin = '0';
+    title.textContent = current ? 'Joueur connecté : ' + current : 'Choisis un joueur';
+    box.appendChild(title);
+    if (!all.length) {
+      var none = doc.createElement('p');
+      none.className = 'muted';
+      none.textContent = 'Aucun joueur sur ce navigateur pour le moment : crée le premier.';
+      box.appendChild(none);
     }
-    box.appendChild(head);
+    if (all.length) {
+      var label = doc.createElement('div');
+      label.className = 'muted';
+      label.style.marginTop = '.4rem';
+      label.textContent = 'Joueurs de ce navigateur';
+      box.appendChild(label);
+      var row = doc.createElement('div');
+      row.className = 'pu-players';
+      all.forEach(function (name) {
+        var on = name === current, cat = categoryOf(name);
+        if (locked && !on) return;
+        var card = button('', 'pu-player' + (on ? ' on' : ''), function () { if (!on) pick(name); });
+        if (on) card.setAttribute('aria-current', 'true');
+        card.innerHTML = icon(cat, 34) +
+          '<span><strong>' + esc(name) + '</strong><small>' + (cat ? esc(CATEGORIES[cat]) : '') + '</small></span>';
+        row.appendChild(card);
+      });
+      box.appendChild(row);
+    }
     if (locked) {
       var note = doc.createElement('p');
       note.className = 'muted';
       note.textContent = 'Une partie est en cours : termine-la pour changer de joueur.';
       box.appendChild(note);
     } else {
-      if (all.length > (current ? 1 : 0)) {
-        var label = doc.createElement('div');
-        label.className = 'muted';
-        label.style.marginTop = '.6rem';
-        label.textContent = current ? 'Changer de joueur' : 'Joueurs de ce navigateur';
-        box.appendChild(label);
-        var row = doc.createElement('div');
-        row.className = 'pu-players';
-        all.forEach(function (name) {
-          if (name === current) return;
-          var card = button('', 'pu-player', function () { pick(name); });
-          var cat = categoryOf(name);
-          card.innerHTML = icon(cat, 34) +
-            '<span><strong>' + esc(name) + '</strong><small>' + (cat ? esc(CATEGORIES[cat]) : '') + '</small></span>';
-          row.appendChild(card);
-        });
-        box.appendChild(row);
-      }
+      var actions = doc.createElement('div');
+      actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0';
       var formBox = doc.createElement('div');
-      box.appendChild(button('Nouveau joueur', options.primaryClass, function () {
+      if (current) {
+        actions.appendChild(button('Se déconnecter', options.ghostClass, logout));
+        actions.appendChild(button('Modifier mon pseudo et ma description', options.ghostClass, function () { editProfile(current); }));
+      }
+      actions.appendChild(button('Nouveau joueur', options.primaryClass, function () {
         if (formBox.firstChild) formBox.textContent = ''; else newPlayerForm(formBox);
       }));
+      box.appendChild(actions);
       box.appendChild(formBox);
     }
     element.appendChild(box);
