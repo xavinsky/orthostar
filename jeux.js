@@ -971,7 +971,6 @@ function configurePlayerUI() {
   window.PlayerUI.configure({
     games: ['orthostar', 'verbstar'], primaryClass: 'btn primary', ghostClass: 'btn ghost', inputClass: 'text-input',
     onSelect: adoptPlayer,
-    onEdit: function () { openOnlineScores(state.player.trim()); },
     onChange: function () { if (state.screen !== 'quiz') renderSetup(); goTab('jeu'); }
   });
 }
@@ -991,7 +990,7 @@ function renderProfile() {
   var total = entries.reduce(function (s, e) { return s + e.stars; }, 0);
 
   box.innerHTML =
-    (window.ScoringUI ? '<h2>Mes groupes</h2>' + window.ScoringUI.groupsBlockHtml(state.player.trim(), { primaryClass: 'btn primary', ghostClass: 'btn ghost' }) : '') +
+    '<div id="onlineMount"></div>' +
     '<div class="result-hero"><div class="status stop">Scores</div><div class="muted">' + CATEGORIES[state.category].name + '</div>' +
     '<div class="total-stars">★ ' + total + ' <span class="muted">étoile' + (total > 1 ? 's' : '') + ' au total</span></div>' +
     (function () { var c = loadChallenge(state.player); return c ? '<div class="muted">🏆 Challenge de ' + monthLabel(currentMonth()) + ' : record de <b>' + c.points + ' pts</b>' + (c.completed ? ' (terminé)' : ' · ' + plural(c.answered, 'question')) + '</div>' : ''; })() +
@@ -1006,9 +1005,7 @@ function renderProfile() {
     '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>' +
     '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button></div>';
 
-  Array.prototype.forEach.call(document.querySelectorAll('#profileRest [data-sc-open]'), function (b) {
-    b.addEventListener('click', function () { openOnlineScores(state.player.trim()); });
-  });
+  if (window.PlayerUI) window.PlayerUI.renderOnline($('onlineMount'), onlineHost(state.player.trim()));
   Array.prototype.forEach.call(document.querySelectorAll('.trash'), function (b) {
     b.addEventListener('click', function () { delete state.records[b.getAttribute('data-del')]; saveRecords(state.player, state.records); renderProfile(); });
   });
@@ -1118,18 +1115,9 @@ function onlineHost(localUser) {
     category: function () { return loadCategory(localUser); },
     compile: compileOnline,
     restore: restoreOnline,
-    onClose: function () {
-      refreshProfileLabel();
-      if (location.hash === '#profil') renderProfile();
-      if (location.hash === '#classement') renderLeaderboard();
-    },
+    onRestored: function () { refreshProfileLabel(); renderProfile(); },
     buttonClass: 'btn primary'
   };
-}
-function openOnlineScores(localUser) {
-  if (!window.ScoringUI) return;
-  window.ScoringUI.configure(onlineHost(localUser));
-  if (onlineHost(localUser).getLocalUser()) window.ScoringUI.open(); else window.ScoringUI.openRestore();
 }
 
 window.JEUX = { showTab: showTab };

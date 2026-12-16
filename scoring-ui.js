@@ -1,7 +1,8 @@
-/* Panneau « Scores en ligne » commun aux jeux : profil, groupes, partage du score, classement, sauvegarde et
- * restauration. Il s'appuie sur window.Scoring (client généré) et sur un adaptateur fourni par le jeu :
+/* Panneau « Scores en ligne » commun à EduStar et aux jeux : profil en ligne, groupes, partage des scores, classement,
+ * sauvegarde et restauration. Il s'affiche dans la page (jamais en fenêtre surgissante), de la même façon partout. Il
+ * s'appuie sur window.Scoring (client généré) et sur un adaptateur fourni par la page :
  *
- *   ScoringUI.configure({
+ *   ScoringUI.mount(element, {
  *     getLocalUser: function () { return pseudo du joueur local courant, ou '' },
  *     category: function () { return 1 (collégien ou étranger) ou 2 (lycéen ou adulte), facultatif : icône dans les classements },
  *     metrics: [{ id: 'stars', label: "Total d'étoiles", value: function () { return entier (ou promesse) } }, ...],
@@ -9,24 +10,20 @@
  *     // même métrique (`stars:2026-12` pour deux jeux), un `id` unique et le nom de la métrique envoyée (`name`).
  *     // `compile` et `restore` sont facultatifs : sans eux, le panneau n'offre ni sauvegarde ni restauration.
  *     compile: function () { return entrées { "<jeu>": { "<clé>": entier } } du joueur courant (ou promesse) },
- *     restore: function (localUser, data) { range les scores restaurés et inscrit le joueur (promesse admise) },
- *     onClose: function () { facultatif : rafraîchit l'écran du jeu à la fermeture du panneau }
+ *     restore: function (localUser, data) { range les scores restaurés et inscrit le joueur (promesse admise) }
  *   });
- *   ScoringUI.open();          // panneau du joueur courant
- *   ScoringUI.groupsBlockHtml(localUser, { primaryClass, ghostClass, noBackup });  // partie « Groupes » du profil (boutons data-sc-open)
- *   ScoringUI.renderRanking(element, {  // classement commun aux jeux, dans la page du jeu (même options que configure, plus :)
+ *   ScoringUI.renderRanking(element, {  // classement commun aux jeux, dans la page du jeu (mêmes options, plus :)
  *     local: [{ metric: 'stars', rows: [{ name, note, value, me }] }],  // classement local, trié, par mesure
  *     buttonClass: 'btn primary'   // classes du bouton de partage
  *   });
  *   Chaque mesure peut avoir format: function (valeur) { return texte }.
- *   ScoringUI.openRestore();   // panneau limité à « J'ai déjà un compte »
  *
- * Si le client de scoring est absent, le panneau l'indique et rien d'autre ne change dans le jeu.
+ * Si le client de scoring est absent, le panneau l'indique et rien d'autre ne change dans la page.
  */
 (function (root) {
   'use strict';
 
-  var host = null, dialog = null, body = null, restoreOnly = false, activeUser = '';
+  var host = null, body = null, activeUser = '';
   var LAST_GROUP = 'scoring-ui:last-group';
 
   var MESSAGES = {
@@ -55,12 +52,7 @@
   function $(id) { return body.querySelector('#' + id); }
 
   var CSS = '' +
-    'dialog.sc-dialog{width:min(520px,94vw);max-height:90vh;padding:0;border:1px solid #888;border-radius:10px;' +
-    'background:var(--sc-bg,#fff);color:var(--sc-ink,#222);font:inherit;box-shadow:0 12px 40px rgba(0,0,0,.35)}' +
-    'dialog.sc-dialog::backdrop{background:rgba(0,0,0,.45)}' +
-    '.sc-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #ccc}' +
-    '.sc-head h2{margin:0;font-size:1.1em}' +
-    '.sc-body{padding:6px 14px 14px;overflow:auto;max-height:calc(90vh - 52px)}' +
+    '.sc-body{padding:0 0 6px}' +
     '.sc-body h3{margin:14px 0 6px;font-size:.95em;text-transform:uppercase;letter-spacing:.04em;color:var(--sc-accent,#345ab2)}' +
     '.sc-body p,.sc-body li{margin:4px 0;line-height:1.35}' +
     '.sc-body input,.sc-body select{font:inherit;padding:4px 6px;border:1px solid #999;border-radius:6px;max-width:100%;' +
@@ -80,32 +72,13 @@
     '.sc-table td:last-child,.sc-table th:last-child{text-align:right}' +
     '.sc-secret{font-family:monospace}';
 
-  // Fermeture : prévient le jeu une seule fois, qu'elle vienne d'un bouton, d'Échap ou du fond.
-  var pendingClose = false;
-  function notifyClose() {
-    if (!pendingClose) return;
-    pendingClose = false;
-    if (host && host.onClose) host.onClose();
-  }
-  function closePanel() {
-    if (dialog.open) dialog.close();
-    notifyClose();
-  }
-
-  function ensureDialog() {
-    if (dialog) return;
+  var styled = false;
+  function ensureStyle() {
+    if (styled) return;
+    styled = true;
     var style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
-    dialog = document.createElement('dialog');
-    dialog.className = 'sc-dialog';
-    dialog.innerHTML = '<div class="sc-head"><h2>Scores en ligne</h2><button type="button" class="sc-quiet" id="sc-close" ' +
-      'style="font:inherit;padding:2px 10px;border:0;border-radius:6px;cursor:pointer">Fermer</button></div><div class="sc-body"></div>';
-    document.body.appendChild(dialog);
-    body = dialog.querySelector('.sc-body');
-    dialog.querySelector('#sc-close').addEventListener('click', closePanel);
-    dialog.addEventListener('click', function (e) { if (e.target === dialog) closePanel(); });
-    dialog.addEventListener('close', notifyClose);
   }
 
   function status(text, kind) {
@@ -162,7 +135,7 @@
       var result = await root.Scoring.restoreUser(name, id);
       await host.restore(name, result.data, result);
       activeUser = name;
-      restoreOnly = false;
+      if (host.onRestored) { host.onRestored(name); return; }
       await render();
       status('Joueur restauré.', 'ok');
     });
@@ -187,11 +160,6 @@
       if (chosen) { try { root.localStorage.setItem(CATEGORY_KEY + localUser, chosen.value); } catch (e) { /* stockage indisponible */ } }
       await render();
     });
-    bindRestore();
-  }
-
-  function renderRestoreOnly() {
-    body.innerHTML = restoreFormHtml('') + '<div class="sc-status" id="sc-status"></div>';
     bindRestore();
   }
 
@@ -276,9 +244,16 @@
           var act = b.getAttribute('data-act');
           if (act === 'show') row.querySelector('[data-secret]').textContent = row.querySelector('[data-secret]').textContent ? '' : secret;
           else if (act === 'copy') { try { await root.navigator.clipboard.writeText(secret); status('Secret copié.', 'ok'); } catch (e) { status(message(e), 'err'); } }
-          else if (act === 'leave' && root.confirm('Quitter le groupe « ' + name + ' » sur cet appareil ? Tes scores déjà publiés y restent.')) {
-            S.leave(localUser, name);
-            await render();
+          else if (act === 'leave') {
+            // Confirmation dans la page : le premier clic demande, le second quitte le groupe.
+            if (b.getAttribute('data-confirm') !== '1') {
+              b.setAttribute('data-confirm', '1');
+              b.textContent = 'Confirmer : quitter';
+              status('Quitter le groupe « ' + name + ' » sur cet appareil ? Tes scores déjà publiés y restent. Clique encore pour confirmer.', 'err');
+            } else {
+              S.leave(localUser, name);
+              await render();
+            }
           }
         });
       });
@@ -364,21 +339,20 @@
     var S = root.Scoring;
     if (!S) { body.innerHTML = '<p>Les scores en ligne ne sont pas disponibles dans cette version.</p>'; return; }
     await S.ready();
-    if (restoreOnly) { renderRestoreOnly(); return; }
     var localUser = activeUser;
-    if (!localUser) { body.innerHTML = '<p>Choisis d\'abord un joueur.</p>'; return; }
+    if (!localUser) { body.innerHTML = '<p class="sc-note">Choisis d\'abord un joueur.</p>'; return; }
     if (!S.state(localUser).exists) renderCreate(localUser);
     else await renderProfile(localUser);
   }
 
-  function show(only) {
-    if (!host) throw new Error('ScoringUI.configure doit être appelé d\'abord');
-    ensureDialog();
-    restoreOnly = !!only;
+  /* Affiche le panneau dans `element`, pour le joueur courant de l'adaptateur. */
+  function mount(element, options) {
+    host = options;
+    ensureStyle();
+    body = element;
+    body.classList.add('sc-body');
     activeUser = host.getLocalUser() || '';
-    if (!dialog.open) dialog.showModal();
-    pendingClose = true;
-    render().catch(function (error) { body.innerHTML = '<p>' + esc(message(error)) + '</p>'; });
+    return render().catch(function (error) { body.innerHTML = '<p>' + esc(message(error)) + '</p>'; });
   }
 
   // ---------- classement dans la page du jeu ----------
@@ -502,7 +476,11 @@
         try {
           var value = Number(await metric.value()) || 0;
           var result = await S.submit(localUser, group, mName(metric), value, metric.game);
-          if (result.code === 1) { show(false); return; }
+          if (result.code === 1) {
+            button.disabled = false;
+            if (message_) message_.textContent = 'Ce pseudo et cette description sont déjà pris dans ce groupe : change ta description dans ton profil.';
+            return;
+          }
           rememberPublished(localUser, group, metric, value);
           renderRanking(element, options);
         } catch (e) {
@@ -513,31 +491,9 @@
     });
   }
 
-  /* Partie « Groupes » du profil du jeu : groupes rejoints et boutons (attribut data-sc-open) qui ouvrent le panneau.
-   * options : { primaryClass, ghostClass, noBackup }. Le jeu branche les boutons data-sc-open sur son ouverture du panneau. */
-  function groupsBlockHtml(localUser, options) {
-    var S = root.Scoring, names = [], hasAccount = false;
-    try {
-      if (S && S.state(localUser).exists) { hasAccount = true; names = S.state(localUser).groups; }
-    } catch (e) { /* pas de profil en ligne */ }
-    var primary = esc(options.primaryClass), ghost = esc(options.ghostClass);
-    return '<div class="reset-block"><h3>Groupes</h3>' +
-      (names.length
-        ? '<p>Groupes rejoints : <b>' + names.map(esc).join(', ') + '</b></p>' +
-          '<div class="actions"><button type="button" class="' + primary + '" data-sc-open>Partager mes scores avec le groupe</button>' +
-          '<button type="button" class="' + ghost + '" data-sc-open>Rejoindre un autre groupe</button></div>'
-        : '<p class="muted">Rejoins un groupe (avec son nom et son code) pour comparer tes scores avec les autres membres.</p>' +
-          '<div class="actions"><button type="button" class="' + primary + '" data-sc-open>' +
-          (hasAccount ? 'Rejoindre un groupe' : 'Créer mon profil en ligne et rejoindre un groupe') + '</button></div>') +
-      (options.noBackup ? '' : '<div class="actions"><button type="button" class="' + ghost + '" data-sc-open>Scores en ligne : sauvegarde et restauration</button></div>') + '</div>';
-  }
-
   root.ScoringUI = {
-    configure: function (options) { host = options; },
     categoryIcon: categoryIcon,
-    groupsBlockHtml: groupsBlockHtml,
-    renderRanking: renderRanking,
-    open: function () { show(false); },
-    openRestore: function () { show(true); }
+    mount: mount,
+    renderRanking: renderRanking
   };
 })(window);

@@ -5,12 +5,13 @@
  *     games: ['orthostar', 'verbstar'],   // préfixes de stockage des jeux : un joueur est créé dans chacun
  *     primaryClass, ghostClass, inputClass,   // classes des boutons et champs de la page (facultatif)
  *     onSelect: function (nom) {},        // le joueur sélectionné change (le jeu adopte ce joueur ; peut renvoyer une promesse)
- *     onEdit: function (nom) {},          // « Modifier » : ouvre le profil en ligne (pseudo et description)
+ *     onEdit: function (nom) {},          // facultatif : « Modifier » descend par défaut au profil en ligne de la page
  *     onChange: function () {}            // la page se redessine
  *   });
  *   PlayerUI.selected()                   // nom du joueur sélectionné et connu, ou ''
  *   PlayerUI.select(nom)                  // mémorise la sélection (sans appeler onSelect)
  *   PlayerUI.render(element, { locked })  // dessine le bloc ; locked : partie en cours, pas de changement possible
+ *   PlayerUI.renderOnline(element, host)  // section « profil en ligne et groupes » (ScoringUI.mount, host : voir scoring-ui.js)
  *
  * Stockage (le même que celui des jeux) : `<jeu>:players_list` (tableau de noms), `<jeu>:profile:<nom>` = { category },
  * `<jeu>:leaderboard:<nom>` = { name, category, totalStars } ; la sélection est `edustar:selected`. */
@@ -84,6 +85,31 @@
     if (options.onChange) options.onChange();
   }
 
+  /* « Modifier » : descend au profil en ligne de la page, où le pseudo et la description se modifient. */
+  function editProfile(name) {
+    if (options.onEdit) { options.onEdit(name); return; }
+    var section = root.document.getElementById('pu-online');
+    if (!section) return;
+    section.scrollIntoView();
+    var field = section.querySelector('input');
+    if (field) field.focus();
+  }
+
+  /** Section « profil en ligne et groupes » : le panneau de scores en ligne, affiché dans la page. */
+  function renderOnline(element, host) {
+    var doc = root.document;
+    element.textContent = '';
+    var section = doc.createElement('section');
+    section.id = 'pu-online';
+    var title = doc.createElement('h2');
+    title.textContent = 'Mes groupes et mon profil en ligne';
+    var inner = doc.createElement('div');
+    section.append(title, inner);
+    element.appendChild(section);
+    if (root.ScoringUI) root.ScoringUI.mount(inner, host);
+    else inner.textContent = 'Les scores en ligne ne sont pas disponibles dans cette version.';
+  }
+
   function newPlayerForm(box) {
     var doc = root.document;
     var form = doc.createElement('form');
@@ -117,11 +143,9 @@
       head.innerHTML = '<h2 style="margin:0">' + (icons ? icons(category) : '') + esc(current) + '</h2>' +
         '<div class="muted">' + (category ? esc(CATEGORIES[category]) : '') + '</div>';
       head.querySelector('h2').style.cssText = 'display:flex;align-items:center;gap:.25rem';
-      if (options.onEdit) {
-        var edit = button('Modifier mon pseudo et ma description', options.ghostClass, function () { options.onEdit(current); });
-        edit.style.marginTop = '.4rem';
-        head.appendChild(edit);
-      }
+      var edit = button('Modifier mon pseudo et ma description', options.ghostClass, function () { editProfile(current); });
+      edit.style.marginTop = '.4rem';
+      head.appendChild(edit);
     } else {
       head.innerHTML = '<h2 style="margin:0">Choisis un joueur</h2>' +
         (all.length ? '' : '<p class="muted">Aucun joueur sur ce navigateur pour le moment : crée le premier.</p>');
@@ -156,5 +180,5 @@
     element.appendChild(box);
   }
 
-  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, create: create, render: render };
+  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, create: create, render: render, renderOnline: renderOnline };
 })(typeof window !== 'undefined' ? window : globalThis);
