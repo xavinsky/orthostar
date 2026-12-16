@@ -1018,7 +1018,8 @@ renderPlayerSelect();
 function compileOnline() {
   var user = state.player.trim(), records = loadRecords(user), entries = {};
   Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k] = n; });
-  entries.category = loadCategory(user) || 1;
+  var category = loadCategory(user);
+  if (category) entries.category = category;
   var c = loadChallenge(user);
   if (c && c.points > 0) entries['challenge:total'] = c.points;
   return { orthostar: entries };
@@ -1026,11 +1027,13 @@ function compileOnline() {
 // Recrée un record minimal par ligne sauvegardée, sans jamais baisser un record local.
 function restoreOnline(localUser, data) {
   var saved = (data && data.orthostar) || {};
-  var category = CATEGORIES[saved.category] ? saved.category : 1, hc = CATEGORIES[category].handicap;
-  saveCategory(localUser, category);
+  // Sans catégorie sauvegardée, rien n'est inventé : le jeu la demandera à la prochaine sélection du joueur.
+  var category = CATEGORIES[saved.category] ? saved.category : null, hc = category ? CATEGORIES[category].handicap : 0;
+  if (category) saveCategory(localUser, category);
   var records = loadRecords(localUser);
   Object.keys(saved).forEach(function (key) {
     var parts = key.split('|'), n = saved[key];
+    if (key === 'category') return;
     if (parts.length !== 2 || !(n > 0)) return;
     var kinds = parts[0].split('+'), levels = parts[1].split('+').map(Number);
     if (!kinds.every(function (k) { return KINDS[k]; }) || !levels.every(function (l) { return LEVELS[l]; })) return;
