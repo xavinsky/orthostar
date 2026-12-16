@@ -85,11 +85,32 @@
     '.sc-rank th{background:#e4eaf7;color:#1f3a7a;padding:6px 10px;text-align:left;border-bottom:1px solid #c9d4ee}' +
     '.sc-rank td{padding:6px 10px;border-bottom:1px solid #e3e7f0}.sc-rank tbody tr:nth-child(even) td{background:#f5f7fc}' +
     '.sc-rank .r{width:3em;text-align:right}.sc-rank .v{text-align:right;white-space:nowrap;font-weight:600}' +
-    '.sc-rank tr.me td{background:#fff1c9;font-weight:700}.sc-rank .muted{opacity:.7;font-size:.85em;font-weight:400}' +
+    '.sc-rank tr.me td{background:#fff1c9;font-weight:700}.sc-rank .muted{color:#5b6b84;font-size:.85em;font-weight:400}' +
     '.sc-rank img,.sc-rank svg{vertical-align:middle;margin-right:6px}' +
     '.sc-table{width:100%;border-collapse:collapse}.sc-table td,.sc-table th{padding:3px 6px;border-bottom:1px solid #ddd;text-align:left}' +
     '.sc-table td:last-child,.sc-table th:last-child{text-align:right}' +
-    '.sc-secret{font-family:monospace}';
+    '.sc-secret{font-family:monospace}' + darkCss(':root[data-theme="dark"] ') +
+    '@media (prefers-color-scheme:dark){' + darkCss(':root:not([data-theme="light"]) ') + '}';
+
+  /* Couleurs du panneau en thème sombre (les tableaux de classement ont leur propre fond, indépendant du site). */
+  function darkCss(scope) {
+    var rules = [
+      ['.sc-rank', 'background:#1f1f1f;color:#e4e6eb;box-shadow:none'],
+      ['.sc-rank th', 'background:#262b38;color:#8aa6e6;border-bottom-color:#3a3f4d'],
+      ['.sc-rank td', 'border-bottom-color:#2c303b'],
+      ['.sc-rank tbody tr:nth-child(even) td', 'background:#181a20'],
+      ['.sc-rank tr.me td', 'background:#4b3c0f;color:#fff'],
+      ['.sc-rank .muted', 'color:#b4bccb'],
+      ['.sc-table td,' + scope + '.sc-table th', 'border-bottom-color:#3a3f4d'],
+      ['.sc-group', 'border-bottom-color:#3a3f4d'],
+      ['.sc-body input,' + scope + '.sc-body select', 'background:#14161c;color:#e6e8ee;border-color:#5b6275'],
+      ['.sc-body button.sc-quiet', 'background:#3a3f4d;color:#e6e8ee'],
+      ['.sc-status.sc-err', 'color:#ff8a80'],
+      ['.sc-status.sc-ok', 'color:#6fd08c'],
+      ['.sc-warn', 'color:#e6b04d']
+    ];
+    return rules.map(function (r) { return scope + r[0] + '{' + r[1] + '}'; }).join('');
+  }
 
   var styled = false;
   function ensureStyle() {
