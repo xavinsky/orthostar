@@ -6,6 +6,7 @@
  *     primaryClass, ghostClass, inputClass,   // classes des boutons et champs de la page (facultatif)
  *     onSelect: function (nom) {},        // le joueur sélectionné change (le jeu adopte ce joueur ; peut renvoyer une promesse)
  *     onEdit: function (nom) {},          // facultatif : « Modifier » descend par défaut au profil en ligne de la page
+ *     onLogout: function () {},           // facultatif : « Se déconnecter » ; le jeu oublie son joueur et redessine le profil (sinon onChange)
  *     onChange: function () {}            // la page se redessine
  *   });
  *   PlayerUI.selected()                   // nom du joueur sélectionné et connu, ou ''
@@ -147,6 +148,13 @@
     else inner.textContent = 'Les scores en ligne ne sont pas disponibles dans cette version.';
   }
 
+  /* Désélectionne le joueur (ses données restent) : la page repasse en mode sans joueur. */
+  async function logout() {
+    try { root.localStorage.removeItem(SELECTED_KEY); } catch (e) { /* stockage indisponible */ }
+    if (options.onLogout) await options.onLogout();
+    else if (options.onChange) options.onChange();
+  }
+
   function newPlayerForm(box) {
     var doc = root.document;
     var form = doc.createElement('form');
@@ -186,9 +194,10 @@
     var head = doc.createElement('div');
     if (current) {
       var category = categoryOf(current), icons = root.ScoringUI && root.ScoringUI.categoryIcon;
-      head.innerHTML = '<h2 style="margin:0">' + (icons ? icons(category) : '') + esc(current) + '</h2>' +
+      head.innerHTML = '<div class="pu-who" style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap"><h2 style="margin:0;display:flex;align-items:center;gap:.25rem">' +
+        (icons ? icons(category) : '') + esc(current) + '</h2></div>' +
         '<div class="muted">' + (category ? esc(CATEGORIES[category]) : '') + '</div>';
-      head.querySelector('h2').style.cssText = 'display:flex;align-items:center;gap:.25rem';
+      if (!locked) head.querySelector('.pu-who').appendChild(button('Se déconnecter', options.ghostClass, logout));
       var edit = button('Modifier mon pseudo et ma description', options.ghostClass, function () { editProfile(current); });
       edit.style.marginTop = '.4rem';
       head.appendChild(edit);
