@@ -48,7 +48,7 @@
     '.pu-player strong{display:block}.pu-player small{display:block;opacity:.75}' +
     '.pu-info{display:inline-flex;align-items:center;justify-content:center;width:1.1rem;height:1.1rem;margin-left:.2rem;border:2px solid currentColor;border-radius:50%;font:700 .75rem/1 sans-serif;text-decoration:none;cursor:help;opacity:.7;vertical-align:middle}.pu-info:hover,.pu-info:focus{opacity:1}' +
     '.pu-msg{margin:0;color:#b3261e;font-weight:600}';
-  var GROUPS_HELP = 'Un groupe permet de comparer tes scores avec ceux d\'autres joueurs. Ton pseudo et ta description sont visibles par ses membres. Un groupe se crée sur demande. Tes scores ne sont publiés que si tu le décides.';
+  var GROUPS_HELP = 'Un groupe permet de comparer tes scores avec ceux d\'autres joueurs. Tes étoiles et tes challenges sont alors publiés sur le cloud, avec ton pseudo et ta description, visibles par les membres. Un groupe se crée sur demande. Rien n\'est publié sans que tu le décides.';
   var styled = false;
   function ensureStyle() {
     if (styled || !root.document) return;
