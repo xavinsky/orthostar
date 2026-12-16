@@ -163,7 +163,6 @@ On ne change pas de joueur depuis l'onglet Jouer : c'est le bouton « Changer de
 - À chaque arrivée sur l'écran, un exercice conseillé est **déjà tiré au sort** ; « Tirer un exo » en tire un autre.
 - Le tirage prend une rubrique au hasard parmi Lexique, Conjugaison, Grammaire et Toutes les rubriques, puis une ligne de score au hasard parmi les **prochaines étapes** de cette rubrique :
   - un niveau seul est toujours ouvert ;
-  - une paire (1-2, 2-3, 3-4) s'ouvre quand ses deux niveaux ont chacun au moins une étoile ;
   - « Tous les niveaux » s'ouvre quand les quatre niveaux ont chacun au moins une étoile ;
   - chaque ligne ouverte qui n'a pas le maximum d'étoiles est proposée avec une étoile de plus que son meilleur résultat.
 - Si la rubrique tirée n'a plus d'étape, une autre est tirée. Si plus aucune ligne n'en a, l'encadré félicite le joueur et l'invite à choisir dans les réglages personnalisés.
@@ -178,14 +177,9 @@ Sous l'encadré, un bloc **Réglages personnalisés**, replié à l'ouverture, r
 - Chaque case affiche son nombre de questions, ou « 69 verbes · 13 temps » pour la conjugaison.
 
 ### Niveaux de difficulté
-- Sélections possibles : **un seul niveau**, **deux niveaux consécutifs** (1-2, 2-3, 3-4) ou **tous les niveaux** (case « Tous les niveaux »). Le niveau 1 est coché à l'ouverture.
-- Comportement d'un clic :
-  - sur un niveau voisin du niveau coché, la paire se forme ;
-  - sur le niveau juste après ou juste avant une paire, la paire glisse (1-2 puis clic sur 3 → 2-3) ;
-  - sur un niveau éloigné, seul ce niveau est coché ;
-  - sur un niveau d'une paire, l'autre niveau reste seul ;
-  - sur le seul niveau coché, plus rien n'est coché ;
-  - depuis « Tous les niveaux », un clic sur un niveau ne garde que lui.
+- Sélections possibles : **un seul niveau** ou **tous les niveaux** (case « Tous les niveaux »). Le niveau 1 est coché à l'ouverture.
+- Un clic sur un niveau ne coche que lui ; un clic sur « Tous les niveaux » coche les quatre.
+- Les lignes de score d'anciennes sélections de deux ou trois niveaux sont supprimées au chargement du joueur.
 - Quand seule la conjugaison est cochée, chaque case de niveau affiche ses temps.
 
 ### Facteur de risque
@@ -259,7 +253,7 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
 ## 7. Records, étoiles, profil, classement
 
 ### Lignes de score
-- Une **ligne de score** (ou combinaison) correspond à une rubrique (ou toutes) et une sélection de niveaux : 4 × 8 = **32 lignes**. Chacune a ses propres étoiles.
+- Une **ligne de score** (ou combinaison) correspond à une rubrique (ou toutes) et un niveau ou tous les niveaux : 4 × 5 = **20 lignes**. Chacune a ses propres étoiles.
 - Le facteur de risque ne crée pas de ligne : il ne fait que fixer les étoiles d'une victoire sur la ligne jouée. Pour gagner plus d'étoiles, on améliore une ligne avec un risque plus élevé, ou on en ouvre une autre en changeant de rubrique ou de niveaux.
 - Les règles du jeu (onglet « Règles du jeu », « Comment gagner de nouvelles étoiles ») l'expliquent avec des exemples.
 - Les records d'anciennes combinaisons de deux rubriques restent affichés dans le profil et comptent dans le total.

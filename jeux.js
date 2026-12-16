@@ -179,7 +179,17 @@ function loadCategory(p) { var c = loadJson('profile:' + p, {}).category; if (c 
 function saveCategory(p, c) { saveJson('profile:' + p, { category: c }); }
 function loadStats(p) { return loadJson('stats:' + p, {}); }
 function saveStats(p, s) { saveJson('stats:' + p, s); }
-function loadRecords(p) { return loadJson('records:' + p, {}); }
+// Seules les sélections « un niveau » et « tous les niveaux » existent : les lignes de score de deux ou trois niveaux
+// (anciennes sélections) sont retirées au chargement.
+function loadRecords(p) {
+  var records = loadJson('records:' + p, {}), dropped = false;
+  Object.keys(records).forEach(function (k) {
+    var n = (records[k].levels || []).length;
+    if (n === 2 || n === 3) { delete records[k]; dropped = true; }
+  });
+  if (dropped) { saveJson('records:' + p, records); updateLeaderboard(p); }
+  return records;
+}
 function saveRecords(p, r) { saveJson('records:' + p, r); updateLeaderboard(p); }
 // Meilleur challenge total du joueur : { points, answered, completed, ts }.
 function loadChallenge(p) { return loadJson('challenge:' + p, null); }
@@ -321,7 +331,7 @@ function renderSetup() {
     }).join('') +
     '<button type="button" class="chip kind k-all" data-k="all"><strong>Toutes les rubriques</strong><span>Lexique, conjugaison et grammaire mélangés</span><span class="count" data-count-kind="all"></span></button>' +
     '</div>' +
-    '<h3>Niveaux de difficulté <span class="h-note">(1 niveau, 2 niveaux consécutifs ou tous les niveaux)</span></h3><div class="chips" id="levelPicker">' + LEVEL_ORDER.map(function (l) {
+    '<h3>Niveaux de difficulté <span class="h-note">(un niveau, ou tous)</span></h3><div class="chips" id="levelPicker">' + LEVEL_ORDER.map(function (l) {
       return '<button type="button" class="chip level lv-' + l + (state.levels[l] ? ' on' : '') + '" data-l="' + l + '">' +
         '<strong>' + LEVELS[l].name + '</strong><span data-level-desc="' + l + '">' + LEVELS[l].lvl + '</span><span class="count" data-count-level="' + l + '"></span></button>';
     }).join('') +
@@ -351,23 +361,10 @@ function renderSetup() {
   applySuggestion();
 }
 
-// Sélections de niveaux autorisées : un seul niveau, deux niveaux consécutifs,
-// ou tous les niveaux.
+// Sélections de niveaux autorisées : un seul niveau, ou tous les niveaux.
 function selectedLevels() { return LEVEL_ORDER.filter(function (x) { return state.levels[x]; }); }
 function setLevels(list) { LEVEL_ORDER.forEach(function (x) { state.levels[x] = list.indexOf(x) >= 0; }); }
-function clickLevel(v) {
-  var cur = selectedLevels();
-  if (v === 'all') { setLevels(LEVEL_ORDER.slice()); return; }
-  var l = +v;
-  if (cur.length === LEVEL_ORDER.length) { setLevels([l]); return; }
-  if (cur.indexOf(l) >= 0) { setLevels(cur.filter(function (x) { return x !== l; })); return; }
-  if (cur.length === 1 && Math.abs(cur[0] - l) === 1) { setLevels([cur[0], l]); return; }
-  if (cur.length === 2) {
-    if (l === cur[1] + 1) { setLevels([cur[1], l]); return; }
-    if (l === cur[0] - 1) { setLevels([l, cur[0]]); return; }
-  }
-  setLevels([l]);
-}
+function clickLevel(v) { setLevels(v === 'all' ? LEVEL_ORDER.slice() : [+v]); }
 
 function refreshFactor() {
   Array.prototype.forEach.call(document.querySelectorAll('#factorPicker .star-opt'), function (b) {
@@ -406,14 +403,14 @@ function contentText(kinds, level) {
 }
 /* Exercice conseillé : une rubrique au hasard, puis une ligne de score au
    hasard parmi les prochaines marches de cette rubrique. */
-var LEVEL_SETS = [[1], [2], [3], [4], [1, 2], [2, 3], [3, 4], [1, 2, 3, 4]];
+var LEVEL_SETS = [[1], [2], [3], [4], [1, 2, 3, 4]];
 var KIND_SELS = KIND_ORDER.concat(['all']);
 function kindsOf(sel) { return sel === 'all' ? KIND_ORDER.slice() : [sel]; }
 function lineStars(kinds, levels) { return starsFor(state.records[comboKey(kinds, levels)]); }
 // Prochaines marches d'une rubrique : chaque ligne ouverte qui n'a pas encore
 // le maximum d'étoiles, avec une étoile de plus que son meilleur résultat. Un
-// niveau seul est toujours ouvert ; une paire s'ouvre quand ses deux niveaux
-// ont au moins une étoile ; « tous les niveaux » quand les quatre en ont une.
+// niveau seul est toujours ouvert ; « tous les niveaux » s'ouvre quand les quatre
+// en ont une.
 function nextSteps(sel) {
   var kinds = kindsOf(sel), max = maxStars(handicap()), single = {}, out = [];
   LEVEL_ORDER.forEach(function (l) { single[l] = lineStars(kinds, [l]); });
@@ -941,7 +938,7 @@ function renderProfile() {
     '<div class="result-hero"><div class="status stop">Profil</div><div class="big">' + esc(state.player) + '</div><div class="muted">' + CATEGORIES[state.category].name + '</div>' +
     '<div class="total-stars">★ ' + total + ' <span class="muted">étoile' + (total > 1 ? 's' : '') + ' au total</span></div>' +
     (function () { var c = loadChallenge(state.player); return c ? '<div class="muted">🏆 Challenge total : record de <b>' + c.points + ' pts</b>' + (c.completed ? ' (terminé)' : ' · ' + plural(c.answered, 'question')) + '</div>' : ''; })() +
-    '<div class="muted">' + entries.length + ' ligne' + (entries.length > 1 ? 's' : '') + ' de score jouée' + (entries.length > 1 ? 's' : '') + ' sur 32</div></div>' +
+    '<div class="muted">' + entries.length + ' ligne' + (entries.length > 1 ? 's' : '') + ' de score jouée' + (entries.length > 1 ? 's' : '') + ' sur 20</div></div>' +
     (entries.length ? '<div class="profile-list">' + entries.map(function (e) {
       return '<div class="profile-row"><div><div class="combo">' + comboHtml(e.r.kinds, e.r.levels) + '</div>' +
         '<div class="muted">facteur ×' + e.r.factor + (e.r.victory ? ' · victoire' : ' · ' + e.r.points + ' pts') + '</div></div>' +
@@ -1037,6 +1034,7 @@ function restoreOnline(localUser, data) {
     if (parts.length !== 2 || !(n > 0)) return;
     var kinds = parts[0].split('+'), levels = parts[1].split('+').map(Number);
     if (!kinds.every(function (k) { return KINDS[k]; }) || !levels.every(function (l) { return LEVELS[l]; })) return;
+    if (levels.length !== 1 && levels.length !== LEVEL_ORDER.length) return;
     if (starsFor(records[key]) >= n) return;
     records[key] = { factor: factorForStars(Math.min(5, n + hc)), points: MIN_VICTORY_POINTS_FOR_STARS, victory: true, handicap: hc, kinds: kinds, levels: levels };
   });
