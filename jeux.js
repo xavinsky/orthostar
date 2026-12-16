@@ -1157,6 +1157,7 @@ function onlineHost(localUser) {
       { id: 'stars:' + currentMonth(), label: "Total d'étoiles de " + monthLabel(currentMonth()), format: function (v) { return '★ ' + v; }, value: function () { return totalStarsOf(loadRecords(localUser)); } },
       { id: 'challenge:' + currentMonth(), label: 'Challenge total de ' + monthLabel(currentMonth()), format: function (v) { return v + ' pts'; }, value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
     ],
+    category: function () { return loadCategory(localUser); },
     compile: compileOnline,
     restore: restoreOnline,
     onClose: function () {
