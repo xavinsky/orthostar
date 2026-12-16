@@ -339,9 +339,8 @@
 
     async function join() {
       var name = $('sc-gname').value.trim(), secret = $('sc-gsecret').value.trim();
-      var result = await S.join(localUser, name, secret);
+      var result = await S.join(localUser, name, secret, categoryOf(localUser));
       if (result.code === 1) { askDescription(localUser, result.proposed_description, join); return; }
-      await sendCategory(S, localUser, name, undefined);
       await render();
       status('Groupe rejoint : ' + name + '.', 'ok');
     }
@@ -377,10 +376,9 @@
         var g = $('sc-sgroup').value, metric = metricById($('sc-smetric').value);
         try { root.localStorage.setItem(LAST_GROUP, g); } catch (e) { /* stockage indisponible */ }
         var value = (await shareState(localUser, g, metric)).value;
-        var result = await S.submit(localUser, g, mName(metric), value, metric.game);
+        var result = await S.submit(localUser, g, mName(metric), value, metric.game, categoryOf(localUser));
         if (result.code === 1) { askDescription(localUser, result.proposed_description, share); return; }
         rememberPublished(localUser, g, metric, value);
-        await sendCategory(S, localUser, g, metric.game);
         status('Score partagé dans « ' + g + ' ».', 'ok');
         refreshInfo();
         if (host.onShared) host.onShared(g);
@@ -396,10 +394,9 @@
           if ((Number(await m.value()) || 0) <= 0) { empty.push(m.label); continue; }
           if (!state.need) { current.push(m.label); continue; }
           if (S.remaining(localUser, g, mName(m), m.game) <= 0) { blocked.push(m.label); continue; }
-          var result = await S.submit(localUser, g, mName(m), value, m.game);
+          var result = await S.submit(localUser, g, mName(m), value, m.game, categoryOf(localUser));
           if (result.code === 1) { askDescription(localUser, result.proposed_description, shareAll); return; }
           rememberPublished(localUser, g, m, value);
-          await sendCategory(S, localUser, g, m.game);
           done.push(m.label);
         }
         var parts = [];
@@ -490,7 +487,7 @@
     if (known !== null && known > value) value = known;
     return { value: value, need: need };
   }
-  // Catégorie du joueur, publiée sous la mesure technique `category` (1 : collégien ou étranger, 2 : lycéen ou adulte)
+  // Catégorie du joueur, envoyée avec chaque score (1 : collégien ou étranger, 2 : lycéen ou adulte)
   // et affichée en icône devant son pseudo dans les classements.
   var CATEGORY_ICONS = {
     1: { title: 'Collégien ou étranger', src: 'data:image/png;base64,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' },
@@ -510,27 +507,6 @@
     return icon ? '<img src="' + icon.src + '" alt="' + esc(icon.title) + '" title="' + esc(icon.title) + '" width="' + (size || 22) + '" height="' + (size || 22) + '" ' +
       'style="vertical-align:middle;margin-right:4px"> ' : '';
   }
-  function rowKey(nickname, description) { return nickname + '\n' + (description || ''); }
-  /* Catégories des joueurs d'un groupe pour un jeu : { pseudo et description : 1 ou 2 }. */
-  async function categoryMap(S, localUser, group, game) {
-    var map = {};
-    try {
-      (await S.leaderboard(localUser, group, 'category', game)).forEach(function (r) { map[rowKey(r.nickname, r.description)] = r.value; });
-    } catch (e) { /* classement des catégories indisponible : pas d'icône */ }
-    return map;
-  }
-  /* Publie la catégorie du joueur dans le groupe, une fois par valeur, sans bloquer ni signaler d'erreur. */
-  async function sendCategory(S, localUser, group, game) {
-    var category = categoryOf(localUser);
-    if (!CATEGORY_ICONS[category]) return;
-    var metric = { name: 'category', game: game };
-    if (publishedValue(localUser, group, metric) === category) return;
-    try {
-      var result = await S.submit(localUser, group, 'category', category, game);
-      if (result.code) return;
-      root.localStorage.setItem(publishedKey(localUser, group, metric), String(category));
-    } catch (e) { /* tant pis : l'icône apparaîtra au prochain partage */ }
-  }
   function fmt(metric, value) { return metric.format ? metric.format(value) : String(value); }
   function rowHtml(rank, name, note, valueText, me, category) {
     return '<tr' + (me ? ' class="me"' : '') + '><td class="r">' + esc(rank) + '</td><td>' + categoryIcon(category) + esc(name) +
@@ -548,14 +524,13 @@
     var all = rows;
     rows = rows.filter(function (r) { return Number(r.value) > 0; });
     var mine = all.filter(function (r) { return r.nickname === st.nickname && (r.description || '') === (st.description || ''); })[0];
-    var categories = await categoryMap(S, localUser, group, metric.game);
     if (mine) rememberPublished(localUser, group, metric, mine.value);
     var published = publishedValue(localUser, group, metric), left = S.remaining(localUser, group, mName(metric), metric.game);
     var canShare = total > 0 && (published === null || total > published);
     if (!rows.length && !canShare) return '';
     return title + (rows.length
       ? rankTable(rows.map(function (r) {
-        return rowHtml(r.rank, r.nickname, r.description ? '(' + r.description + ')' : '', fmt(metric, r.value), r === mine, categories[rowKey(r.nickname, r.description)]);
+        return rowHtml(r.rank, r.nickname, r.description ? '(' + r.description + ')' : '', fmt(metric, r.value), r === mine, r.category);
       }).join(''))
       : '') +
       (canShare
@@ -612,7 +587,7 @@
         button.disabled = true;
         try {
           var value = Number(await metric.value()) || 0;
-          var result = await S.submit(localUser, group, mName(metric), value, metric.game);
+          var result = await S.submit(localUser, group, mName(metric), value, metric.game, categoryOf(localUser));
           if (result.code === 1) {
             button.disabled = false;
             if (message_) message_.textContent = 'Ce pseudo et cette description sont déjà pris dans ce groupe : change ta description dans ton profil.';
