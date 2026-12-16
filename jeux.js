@@ -110,6 +110,25 @@ function countsFor(kinds, level) {
   return QUESTIONS.filter(function (x) { return kinds.indexOf(x.kind) >= 0 && (level == null || x.level === level); }).length;
 }
 
+/* ================= MOIS ET RÉVISIONS ================= */
+// Le challenge total et les classements en ligne sont mensuels. Les étoiles d'une ligne de score durent tant que
+// l'exercice n'est pas modifié : un exercice est une rubrique à un niveau, une ligne qui en regroupe plusieurs
+// (toutes les rubriques, tous les niveaux) dépend de chacun d'eux.
+var RELEASE_MONTH = '2026-12'; // mois de la première publication
+// Exercices modifiés depuis la publication, par `rubrique:niveau` (ex. 'lexique:3') : mois (AAAA-MM) de la
+// modification. Les lignes de score obtenues avant ce mois sont remises à zéro.
+var REVISIONS = {};
+function currentMonth() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function monthLabel(m) { var p = m.split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); }
+function cellRevision(kind, level) { return REVISIONS[kind + ':' + level] || RELEASE_MONTH; }
+// Révision d'une sélection : la plus récente de ses exercices (les mois AAAA-MM se comparent comme du texte).
+function comboRevision(kinds, levels) {
+  var rev = RELEASE_MONTH;
+  kinds.forEach(function (k) { levels.forEach(function (l) { if (cellRevision(k, l) > rev) rev = cellRevision(k, l); }); });
+  return rev;
+}
+function recordIsCurrent(r) { return (r.rev || RELEASE_MONTH) === comboRevision(r.kinds || [], r.levels || []); }
+
 /* ================= COMBINAISONS, RECORDS, ÉTOILES ================= */
 // Une combinaison = un ensemble de rubriques + un ensemble de niveaux.
 function sortedKinds(k) { return k.slice().sort(function (a, b) { return KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b); }); }
@@ -183,24 +202,50 @@ function loadStats(p) { return loadJson('stats:' + p, {}); }
 function saveStats(p, s) { saveJson('stats:' + p, s); }
 // Seules les sélections « un niveau » et « tous les niveaux » existent : les lignes de score de deux ou trois niveaux
 // (anciennes sélections) sont retirées au chargement.
+// Les lignes dont un exercice a été modifié depuis sont retirées, et notées pour le profil.
 function loadRecords(p) {
-  var records = loadJson('records:' + p, {}), dropped = false;
+  var records = loadJson('records:' + p, {}), dropped = false, reset = [];
   Object.keys(records).forEach(function (k) {
     var n = (records[k].levels || []).length;
     if (n === 2 || n === 3) { delete records[k]; dropped = true; }
+    else if (!recordIsCurrent(records[k])) { reset.push(k); delete records[k]; dropped = true; }
   });
+  if (reset.length) noteReset(p, reset);
   if (dropped) { saveJson('records:' + p, records); updateLeaderboard(p); }
   return records;
 }
+function noteReset(p, keys) {
+  var note = loadJson('reset:' + p, null), month = currentMonth();
+  var all = note && note.month === month ? note.keys : [];
+  keys.forEach(function (k) { if (all.indexOf(k) < 0) all.push(k); });
+  saveJson('reset:' + p, { month: month, keys: all });
+}
+function resetNoteHtml(p) {
+  var note = loadJson('reset:' + p, null);
+  if (!note || note.month !== currentMonth() || !note.keys.length) return '';
+  return '<div class="muted">Étoiles remises à zéro en ' + monthLabel(note.month) + ', exercice modifié : ' + note.keys.map(function (k) {
+    var parts = k.split('|'), kinds = parts[0].split('+'), levels = parts[1].split('+');
+    return kinds.map(function (x) { return KINDS[x] ? KINDS[x].name : x; }).join(' + ') + ' ' + (levels.length > 1 ? 'tous niveaux' : 'niveau ' + levels[0]);
+  }).join(', ') + '.</div>';
+}
 function saveRecords(p, r) { saveJson('records:' + p, r); updateLeaderboard(p); }
-// Meilleur challenge total du joueur : { points, answered, completed, ts }.
-function loadChallenge(p) { return loadJson('challenge:' + p, null); }
+// Meilleur challenge total du joueur pour un mois (par défaut le mois courant) : { points, answered, completed, ts }.
+// Un mois a sa propre clé : le challenge repart de zéro chaque mois. Un record sans mois est celui du mois de publication.
+function loadChallenge(p, month) {
+  month = month || currentMonth();
+  var c = loadJson('challenge:' + p + ':' + month, null);
+  return c || (month === RELEASE_MONTH ? loadJson('challenge:' + p, null) : null);
+}
+function saveChallengeRecord(p, record) { saveJson('challenge:' + p + ':' + currentMonth(), record); }
 function updateLeaderboard(p) {
   var c = loadChallenge(p);
-  saveJson('leaderboard:' + p, { name: p, category: loadCategory(p), totalStars: totalStarsOf(loadRecords(p)), challenge: c ? c.points : 0 });
+  saveJson('leaderboard:' + p, { name: p, category: loadCategory(p), totalStars: totalStarsOf(loadRecords(p)), challenge: c ? c.points : 0, challengeMonth: currentMonth() });
 }
 function loadLeaderboard() {
+  var month = currentMonth();
   var list = lsKeys('leaderboard:').map(function (k) { return loadJson(k, null); }).filter(Boolean);
+  // Le challenge d'un mois passé ne compte plus.
+  list.forEach(function (e) { if ((e.challengeMonth || RELEASE_MONTH) !== month) e.challenge = 0; });
   list.sort(function (a, b) { return (b.totalStars || 0) - (a.totalStars || 0); });
   return list;
 }
@@ -547,10 +592,10 @@ function challengeCellsText() {
 }
 function challengeBoxHtml() {
   var plan = challengePlan(), best = loadChallenge(state.player);
-  return '<div class="next-box challenge-box"><div class="next-label">🏆 Challenge total</div>' +
+  return '<div class="next-box challenge-box"><div class="next-label">🏆 Challenge total · ' + monthLabel(currentMonth()) + '</div>' +
     '<div class="next-pick">' + plan.length + ' questions : ' + challengeCellsText() + ', par séries de ' + CHALLENGE_SERIES + ' (niveau 1, 2, 3, 4, puis on recommence). ' +
     'Chaque bonne réponse rapporte son niveau en points' + (handicap() ? ', moins ' + plural(handicap(), 'point') + ' (handicap de ta catégorie, au minimum 1)' : '') + ' (' + challengeMax(plan) + ' au maximum). La partie s\'arrête à la ' + CHALLENGE_MAX_ERRORS + 'e erreur.</div>' +
-    '<div class="muted">' + (best ? 'Ton record : <b>' + best.points + ' pts</b>' + (best.completed ? ' (challenge terminé)' : ' · ' + plural(best.answered, 'question')) : 'Pas encore de record.') + '</div>' +
+    '<div class="muted">' + (best ? 'Ton record du mois : <b>' + best.points + ' pts</b>' + (best.completed ? ' (challenge terminé)' : ' · ' + plural(best.answered, 'question')) : 'Pas encore de record ce mois-ci.') + ' Le classement du challenge repart de zéro chaque mois.</div>' +
     '<div class="actions"><button class="btn primary" id="challengeBtn" type="button">Lancer le challenge</button></div></div>';
 }
 function startChallenge() {
@@ -569,7 +614,7 @@ function saveChallenge() {
   var s = state.session, before = loadChallenge(state.player);
   var cand = { points: state.points, answered: s.correct + s.wrong, completed: state.errors < CHALLENGE_MAX_ERRORS && s.played >= state.limit, handicap: handicap(), ts: Date.now() };
   var isNew = !before || cand.points > before.points;
-  if (isNew) { saveJson('challenge:' + state.player, cand); updateLeaderboard(state.player); }
+  if (isNew) { saveChallengeRecord(state.player, cand); updateLeaderboard(state.player); }
   return { best: isNew ? cand : before, isNew: isNew && cand.points > 0 };
 }
 
@@ -903,7 +948,8 @@ function choose(i) {
 function saveRecordFor(mode) {
   var key = comboKey(state.activeKinds, state.activeLevels);
   var cand = { factor: state.factor, points: state.points, victory: mode === 'victory' && state.points >= MIN_VICTORY_POINTS_FOR_STARS,
-    handicap: handicap(), kinds: sortedKinds(state.activeKinds), levels: sortedLevels(state.activeLevels) };
+    handicap: handicap(), kinds: sortedKinds(state.activeKinds), levels: sortedLevels(state.activeLevels),
+    rev: comboRevision(state.activeKinds, state.activeLevels) };
   var before = starsFor(state.records[key]);
   if (isBetterRecord(cand, state.records[key] || null)) {
     state.records[key] = cand;
@@ -984,8 +1030,8 @@ function renderProfile() {
   box.innerHTML =
     '<div class="result-hero"><div class="status stop">Profil</div><div class="big">' + esc(state.player) + '</div><div class="muted">' + CATEGORIES[state.category].name + '</div>' +
     '<div class="total-stars">★ ' + total + ' <span class="muted">étoile' + (total > 1 ? 's' : '') + ' au total</span></div>' +
-    (function () { var c = loadChallenge(state.player); return c ? '<div class="muted">🏆 Challenge total : record de <b>' + c.points + ' pts</b>' + (c.completed ? ' (terminé)' : ' · ' + plural(c.answered, 'question')) + '</div>' : ''; })() +
-    '<div class="muted">' + entries.length + ' ligne' + (entries.length > 1 ? 's' : '') + ' de score jouée' + (entries.length > 1 ? 's' : '') + ' sur 20</div></div>' +
+    (function () { var c = loadChallenge(state.player); return c ? '<div class="muted">🏆 Challenge de ' + monthLabel(currentMonth()) + ' : record de <b>' + c.points + ' pts</b>' + (c.completed ? ' (terminé)' : ' · ' + plural(c.answered, 'question')) + '</div>' : ''; })() +
+    '<div class="muted">' + entries.length + ' ligne' + (entries.length > 1 ? 's' : '') + ' de score jouée' + (entries.length > 1 ? 's' : '') + ' sur 20</div>' + resetNoteHtml(state.player) + '</div>' +
     (entries.length ? '<div class="profile-list">' + entries.map(function (e) {
       return '<div class="profile-row"><div><div class="combo">' + comboHtml(e.r.kinds, e.r.levels) + '</div>' +
         '<div class="muted">facteur ×' + e.r.factor + (e.r.victory ? ' · victoire' : ' · ' + e.r.points + ' pts') + '</div></div>' +
@@ -1030,7 +1076,7 @@ function renderLeaderboard() {
   box.innerHTML = '<h2>Classement</h2><div id="rankingBox"></div>';
   if (window.ScoringUI) {
     var options = onlineHost(me);
-    options.local = [{ metric: 'stars', rows: stars }, { metric: 'challenge:total', rows: challenge }];
+    options.local = [{ metric: 'stars:' + currentMonth(), rows: stars }, { metric: 'challenge:' + currentMonth(), rows: challenge }];
     window.ScoringUI.renderRanking($('rankingBox'), options);
   } else {
     $('rankingBox').innerHTML = stars.length ? '<div class="profile-list">' + stars.map(function (r, i) {
@@ -1058,15 +1104,16 @@ document.addEventListener('keydown', function (e) {
 
 renderPlayerSelect();
 /* ================= SCORES EN LIGNE (panneau commun scoring-ui.js, facultatif) ================= */
-// Entrées de sauvegarde : une par ligne de score gagnée (clé = comboKey, valeur = étoiles), plus la catégorie du
-// joueur (`category`, nécessaire pour retrouver le handicap) et le record du challenge total en points.
+// Entrées de sauvegarde : une par ligne de score gagnée (clé = comboKey@révision, valeur = étoiles), plus la catégorie
+// du joueur (`category`, nécessaire pour retrouver le handicap) et le record du challenge du mois en points
+// (`challenge:AAAA-MM`). Les métriques en ligne portent aussi le mois (`stars:AAAA-MM`, `challenge:AAAA-MM`).
 function compileOnline() {
   var user = state.player.trim(), records = loadRecords(user), entries = {};
-  Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k] = n; });
+  Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k + '@' + (records[k].rev || RELEASE_MONTH)] = n; });
   var category = loadCategory(user);
   if (category) entries.category = category;
   var c = loadChallenge(user);
-  if (c && c.points > 0) entries['challenge:total'] = c.points;
+  if (c && c.points > 0) entries['challenge:' + currentMonth()] = c.points;
   return { orthostar: entries };
 }
 // Recrée un record minimal par ligne sauvegardée, sans jamais baisser un record local.
@@ -1076,20 +1123,23 @@ function restoreOnline(localUser, data) {
   var category = CATEGORIES[saved.category] ? saved.category : null, hc = category ? CATEGORIES[category].handicap : 0;
   if (category) saveCategory(localUser, category);
   var records = loadRecords(localUser);
-  Object.keys(saved).forEach(function (key) {
-    var parts = key.split('|'), n = saved[key];
-    if (key === 'category') return;
+  Object.keys(saved).forEach(function (entry) {
+    var at = entry.split('@'), key = at[0], rev = at[1] || RELEASE_MONTH;
+    var parts = key.split('|'), n = saved[entry];
+    if (entry === 'category') return;
     if (parts.length !== 2 || !(n > 0)) return;
     var kinds = parts[0].split('+'), levels = parts[1].split('+').map(Number);
     if (!kinds.every(function (k) { return KINDS[k]; }) || !levels.every(function (l) { return LEVELS[l]; })) return;
     if (levels.length !== 1 && levels.length !== LEVEL_ORDER.length) return;
+    // Une sauvegarde faite avant la modification d'un exercice ne redonne pas ses étoiles.
+    if (rev !== comboRevision(kinds, levels)) return;
     if (starsFor(records[key]) >= n) return;
-    records[key] = { factor: factorForStars(Math.min(5, n + hc)), points: MIN_VICTORY_POINTS_FOR_STARS, victory: true, handicap: hc, kinds: kinds, levels: levels };
+    records[key] = { factor: factorForStars(Math.min(5, n + hc)), points: MIN_VICTORY_POINTS_FOR_STARS, victory: true, handicap: hc, kinds: kinds, levels: levels, rev: rev };
   });
   saveRecords(localUser, records);
-  var points = saved['challenge:total'], before = loadChallenge(localUser);
+  var points = saved['challenge:' + currentMonth()], before = loadChallenge(localUser);
   if (points > 0 && (!before || points > before.points)) {
-    saveJson('challenge:' + localUser, { points: points, answered: 0, completed: false, ts: Date.now() });
+    saveChallengeRecord(localUser, { points: points, answered: 0, completed: false, ts: Date.now() });
     updateLeaderboard(localUser);
   }
   if (state.knownPlayers.indexOf(localUser) < 0) { state.knownPlayers.push(localUser); saveKnownPlayers(state.knownPlayers); }
@@ -1100,8 +1150,8 @@ function onlineHost(localUser) {
   return {
     getLocalUser: function () { return known ? localUser : ''; },
     metrics: [
-      { id: 'stars', label: "Total d'étoiles", format: function (v) { return '★ ' + v; }, value: function () { return totalStarsOf(loadRecords(localUser)); } },
-      { id: 'challenge:total', label: 'Challenge total', format: function (v) { return v + ' pts'; }, value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
+      { id: 'stars:' + currentMonth(), label: "Total d'étoiles de " + monthLabel(currentMonth()), format: function (v) { return '★ ' + v; }, value: function () { return totalStarsOf(loadRecords(localUser)); } },
+      { id: 'challenge:' + currentMonth(), label: 'Challenge total de ' + monthLabel(currentMonth()), format: function (v) { return v + ' pts'; }, value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
     ],
     compile: compileOnline,
     restore: restoreOnline,
