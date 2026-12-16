@@ -504,51 +504,60 @@
     var title = '<h4>' + esc(metric.label) + '</h4>', rows;
     try { rows = await S.leaderboard(localUser, group, mName(metric), metric.game); }
     catch (e) { return title + '<p class="muted">Classement indisponible : ' + esc(message(e)) + '</p>'; }
-    var mine = rows.filter(function (r) { return r.nickname === st.nickname && (r.description || '') === (st.description || ''); })[0];
+    // Un score de 0 ne s'affiche jamais.
+    var all = rows;
+    rows = rows.filter(function (r) { return Number(r.value) > 0; });
+    var mine = all.filter(function (r) { return r.nickname === st.nickname && (r.description || '') === (st.description || ''); })[0];
     var categories = await categoryMap(S, localUser, group, metric.game);
     if (mine) rememberPublished(localUser, group, metric, mine.value);
     var published = publishedValue(localUser, group, metric), left = S.remaining(localUser, group, mName(metric), metric.game);
     var canShare = total > 0 && (published === null || total > published);
+    if (!rows.length && !canShare) return '';
     return title + (rows.length
       ? rankTable(rows.map(function (r) {
         return rowHtml(r.rank, r.nickname, r.description, fmt(metric, r.value), r === mine, categories[rowKey(r.nickname, r.description)]);
       }).join(''))
-      : '<p class="muted">Personne n\'a encore partagé de score ici.</p>') +
+      : '') +
       (canShare
         ? '<p><button type="button" class="' + esc(buttonClass) + '" data-sc-share="' + esc(group) + '|' + esc(metric.id) + '"' + (left > 0 ? '' : ' disabled') + '>Partager mon nouveau score (' +
           esc(fmt(metric, total)) + ')</button></p><p class="muted" data-sc-msg="' + esc(group) + '|' + esc(metric.id) + '">' +
           (left > 0 ? 'Il te reste ' + left + ' envoi' + (left > 1 ? 's' : '') + ' aujourd\'hui.' : "Limite d'envois atteinte aujourd'hui : reviens demain.") + '</p>'
-        : (published !== null ? '<p class="muted">Ton score publié (' + esc(fmt(metric, published)) + ') est à jour.</p>' : ''));
+                : (published > 0 ? '<p class="muted">Ton score publié (' + esc(fmt(metric, published)) + ') est à jour.</p>' : ''));
   }
 
   async function renderRanking(element, options) {
     host = options;
     ensureStyle();
     var S = root.Scoring, localUser = (options.getLocalUser && options.getLocalUser()) || '';
-    var buttonClass = options.buttonClass || 'btn primary', html = '';
+    var buttonClass = options.buttonClass || 'btn primary', html = '', inGroup = false;
     element.innerHTML = '<p class="muted">Chargement du classement…</p>';
     if (S && localUser) {
       try {
         await S.ready();
         var st = S.state(localUser);
         if (st.exists && st.groups.length) {
+          inGroup = true;
           var totals = {};
           for (var i = 0; i < options.metrics.length; i++) totals[options.metrics[i].id] = Number(await options.metrics[i].value()) || 0;
           for (var g = 0; g < st.groups.length; g++) {
-            html += '<h3>Groupe « ' + esc(st.groups[g]) + ' »</h3>';
+            var sections = '';
             for (var m = 0; m < options.metrics.length; m++) {
-              html += await groupSection(S, localUser, st, st.groups[g], options.metrics[m], totals[options.metrics[m].id], buttonClass);
+              sections += await groupSection(S, localUser, st, st.groups[g], options.metrics[m], totals[options.metrics[m].id], buttonClass);
             }
+            if (sections) html += '<h3>Groupe « ' + esc(st.groups[g]) + ' »</h3>' + sections;
           }
         }
       } catch (e) { html = '<p class="muted">Classement des groupes indisponible : ' + esc(message(e)) + '</p>'; }
     }
-    var local = options.local || [];
-    if (!options.local && !html) html = '<p class="muted">Rejoins un groupe dans ton profil pour voir son classement.</p>';
+    var local = (options.local || []).map(function (l) {
+      return { metric: l.metric, rows: l.rows.filter(function (r) { return Number(r.value) > 0; }) };
+    });
+    if (!options.local && !html && !inGroup) html = '<p class="muted">Rejoins un groupe dans ton profil pour voir son classement.</p>';
     if (options.local) html += '<h3>Classement local</h3>';
     if (options.local) html += local.some(function (l) { return l.rows.length; })
       ? local.map(function (l) {
         var metric = options.metrics.filter(function (x) { return x.id === l.metric; })[0] || { label: l.metric };
+        if (!l.rows.length) return '';
         return '<h4>' + esc(metric.label) + '</h4>' + (l.rows.length
           ? rankTable(l.rows.map(function (r, i) { return rowHtml(i + 1, r.name, r.note, fmt(metric, r.value), r.me); }).join(''))
           : '<p class="muted">Personne pour l\'instant.</p>');
