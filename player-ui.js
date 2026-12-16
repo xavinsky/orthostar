@@ -4,15 +4,15 @@
  *   PlayerUI.configure({
  *     games: ['orthostar', 'verbstar'],   // préfixes de stockage des jeux : un joueur est créé dans chacun
  *     primaryClass, ghostClass, inputClass,   // classes des boutons et champs de la page (facultatif)
+ *     helpUrl: 'aide.html',               // page d'aide ouverte par le (i) de « Mes groupes »
  *     onSelect: function (nom) {},        // le joueur sélectionné change (le jeu adopte ce joueur ; peut renvoyer une promesse)
- *     onEdit: function (nom) {},          // facultatif : « Modifier » descend par défaut au profil en ligne de la page
  *     onLogout: function () {},           // facultatif : « Se déconnecter » ; le jeu oublie son joueur et redessine le profil (sinon onChange)
  *     onChange: function () {}            // la page se redessine
  *   });
  *   PlayerUI.selected()                   // nom du joueur sélectionné et connu, ou ''
  *   PlayerUI.select(nom)                  // mémorise la sélection (sans appeler onSelect)
  *   PlayerUI.render(element, { locked })  // dessine le bloc ; locked : partie en cours, pas de changement possible
- *   PlayerUI.renderOnline(element, host)  // section « profil en ligne et groupes » (ScoringUI.mount, host : voir scoring-ui.js)
+ *   PlayerUI.renderOnline(element, host)  // section « Mes groupes » (ScoringUI.mount, host : voir scoring-ui.js)
  *
  * Stockage (le même que celui des jeux) : `<jeu>:players_list` (tableau de noms), `<jeu>:profile:<nom>` = { category },
  * `<jeu>:leaderboard:<nom>` = { name, category, totalStars } ; la sélection est `edustar:selected`. */
@@ -45,7 +45,9 @@
     '.pu-player.on{background:var(--pu-accent);border-color:var(--pu-accent);color:#fff;cursor:default}.pu-player.on:hover{transform:none}.pu-player.on small{opacity:.9}' +
     '.pu-player img{flex:none;margin:0}' +
     '.pu-player strong{display:block}.pu-player small{display:block;opacity:.75}' +
+    '.pu-info{display:inline-flex;align-items:center;justify-content:center;width:1.1rem;height:1.1rem;margin-left:.2rem;border:2px solid currentColor;border-radius:50%;font:700 .75rem/1 sans-serif;text-decoration:none;cursor:help;opacity:.7;vertical-align:middle}.pu-info:hover,.pu-info:focus{opacity:1}' +
     '.pu-msg{margin:0;color:#b3261e;font-weight:600}';
+  var GROUPS_HELP = 'Un groupe permet de comparer tes scores avec ceux d\'autres joueurs. Ton pseudo et ta description sont visibles par ses membres. Un groupe se crée sur demande. Tes scores ne sont publiés que si tu le décides.';
   var styled = false;
   function ensureStyle() {
     if (styled || !root.document) return;
@@ -113,6 +115,16 @@
     select(name);
   }
 
+  var NICKNAME_KEY = 'edustar:nickname:';
+  function suggestedNickname(name) {
+    var plain = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
+    return (plain || 'Joueur').slice(0, 20);
+  }
+  function nicknameOf(name) {
+    var stored = '';
+    try { stored = root.localStorage.getItem(NICKNAME_KEY + name) || ''; } catch (e) { /* stockage indisponible */ }
+    return stored || suggestedNickname(name);
+  }
   function descriptionOf(name) {
     try { return root.localStorage.getItem(DESCRIPTION_KEY + name) || ''; } catch (e) { return ''; }
   }
@@ -132,22 +144,50 @@
     if (options.onChange) options.onChange();
   }
 
-  /* « Modifier » : affiche le formulaire du profil en ligne de la page, où le pseudo et la description se modifient. */
-  function editProfile(name) {
-    if (options.onEdit) { options.onEdit(name); return; }
-    var section = root.document.getElementById('pu-online');
-    if (section) section.scrollIntoView();
-    if (root.ScoringUI) root.ScoringUI.openEditor();
+  /* Stylo de la carte : formulaire sous la carte, pseudo et description (la catégorie ne se change pas). Le pseudo et la
+   * description servent dans les groupes ; s'ils existent déjà en ligne, ils y sont mis à jour. */
+  function editForm(box, name) {
+    var doc = root.document, category = categoryOf(name), S = root.Scoring;
+    var form = doc.createElement('form');
+    form.className = 'pu-form';
+    form.innerHTML = '<label class="pu-field">Pseudo <input type="text" name="pu-nick" maxlength="20" autocomplete="off" value="' + esc(nicknameOf(name)) + '"></label>' +
+      '<label class="pu-field">Description <input type="text" name="pu-desc" maxlength="40" autocomplete="off" placeholder="Facultative, visible dans les groupes" value="' + esc(descriptionOf(name)) + '"></label>' +
+      (CATEGORIES[category] ? '<div><div style="font-weight:700;margin-bottom:4px">Je suis</div><div class="pu-cats"><div class="pu-cat on">' + icon(category, 40) +
+        '<span><strong>' + esc(CATEGORIES[category].charAt(0).toUpperCase() + CATEGORIES[category].slice(1)) + '</strong><span class="pu-malus">' + esc(malus(category)) + '</span></span></div></div></div>' : '') +
+      '<div><button type="submit" class="' + esc(options.primaryClass || '') + '">Enregistrer</button> <button type="button" name="pu-cancel" class="' + esc(options.ghostClass || '') + '">Annuler</button></div><p class="pu-msg"></p>';
+    form.querySelector('[name=pu-cancel]').addEventListener('click', function () { box.textContent = ''; });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var nick = form.elements['pu-nick'].value.trim(), desc = form.elements['pu-desc'].value.trim(), msg = form.querySelector('.pu-msg');
+      if (!/^[a-zA-Z0-9]{1,20}$/.test(nick)) { msg.textContent = 'Pseudo : lettres et chiffres, 20 au plus.'; return; }
+      if (desc.length > 40) { msg.textContent = 'Description : 40 caractères au plus.'; return; }
+      try {
+        root.localStorage.setItem(NICKNAME_KEY + name, nick);
+        root.localStorage.setItem(DESCRIPTION_KEY + name, desc);
+        if (S && S.state(name).exists) S.updateProfile(name, { nickname: nick, description: desc });
+      } catch (error) { msg.textContent = 'Enregistrement impossible.'; return; }
+      box.textContent = '';
+    });
+    box.textContent = '';
+    box.appendChild(form);
+    form.elements['pu-nick'].focus();
   }
 
-  /** Section « profil en ligne et groupes » : le panneau de scores en ligne, affiché dans la page. */
+  /** Section « Mes groupes » : le panneau de scores en ligne, affiché dans la page. */
   function renderOnline(element, host) {
     var doc = root.document;
     element.textContent = '';
     var section = doc.createElement('section');
     section.id = 'pu-online';
     var title = doc.createElement('h2');
-    title.textContent = 'Mes groupes et mon profil en ligne';
+    title.append('Mes groupes ');
+    var info = doc.createElement('a');
+    info.className = 'pu-info';
+    info.href = options.helpUrl || 'aide.html';
+    info.textContent = 'i';
+    info.title = GROUPS_HELP + ' Cliquer pour l\'aide complète.';
+    info.setAttribute('aria-label', 'Aide sur les groupes');
+    title.appendChild(info);
     var inner = doc.createElement('div');
     section.append(title, inner);
     element.appendChild(section);
@@ -198,6 +238,8 @@
     var box = doc.createElement('section');
     box.className = 'pu-block';
     box.style.cssText = 'margin:.5rem 0 1rem';
+    var formBox = doc.createElement('div'); // formulaire sous les cartes : modification ou nouveau joueur
+    function toggleEdit(name) { if (formBox.firstChild) formBox.textContent = ''; else editForm(formBox, name); }
     var title = doc.createElement('h2');
     title.style.margin = '0';
     title.textContent = current ? 'Joueur connecté : ' + current : 'Choisis un joueur';
@@ -222,7 +264,7 @@
           card.className = 'pu-player on';
           card.setAttribute('aria-current', 'true');
           card.innerHTML = inner;
-          var pen = button('', 'pu-pen pu-edit', function () { editProfile(current); });
+          var pen = button('', 'pu-pen pu-edit', function () { toggleEdit(current); });
           pen.innerHTML = PENCIL;
           pen.title = 'Modifier mon pseudo et ma description';
           pen.setAttribute('aria-label', 'Modifier mon pseudo et ma description');
@@ -243,6 +285,7 @@
       });
       box.appendChild(row);
     }
+    box.appendChild(formBox);
     if (locked) {
       var note = doc.createElement('p');
       note.className = 'muted';
@@ -251,17 +294,13 @@
     } else {
       var actions = doc.createElement('div');
       actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0';
-      var formBox = doc.createElement('div');
-      if (current) {
-      }
       actions.appendChild(button('Nouveau joueur', options.primaryClass, function () {
         if (formBox.firstChild) formBox.textContent = ''; else newPlayerForm(formBox);
       }));
       box.appendChild(actions);
-      box.appendChild(formBox);
     }
     element.appendChild(box);
   }
 
-  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, descriptionOf: descriptionOf, create: create, render: render, renderOnline: renderOnline };
+  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, descriptionOf: descriptionOf, nicknameOf: nicknameOf, create: create, render: render, renderOnline: renderOnline };
 })(typeof window !== 'undefined' ? window : globalThis);

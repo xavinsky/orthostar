@@ -970,6 +970,7 @@ function configurePlayerUI() {
   if (!window.PlayerUI) return;
   window.PlayerUI.configure({
     games: ['orthostar', 'verbstar'], primaryClass: 'btn primary', ghostClass: 'btn ghost', inputClass: 'text-input',
+    helpUrl: '../edustar/aide.html',
     onSelect: adoptPlayer,
     onLogout: function () { state.player = ''; state.category = null; state.records = {}; refreshProfileLabel(); renderProfile(); },
     onChange: function () { if (state.screen !== 'quiz') renderSetup(); goTab('jeu'); }

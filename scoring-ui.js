@@ -1,4 +1,4 @@
-/* Panneau « Scores en ligne » commun à EduStar et aux jeux : profil en ligne, groupes, partage des scores, classement,
+/* Panneau « Scores en ligne » commun à EduStar et aux jeux : groupes, partage des scores, classement,
  * sauvegarde et restauration. Il s'affiche dans la page (jamais en fenêtre surgissante), de la même façon partout. Il
  * s'appuie sur window.Scoring (client généré) et sur un adaptateur fourni par la page :
  *
@@ -39,7 +39,7 @@
     no_backup: 'Aucune sauvegarde pour cet identifiant.',
     user_exists: 'Un autre joueur porte déjà ce pseudo sur cet appareil.',
     unknown_group: "Tu n'as pas rejoint ce groupe.",
-    unknown_user: "Crée d'abord ton profil en ligne.",
+    unknown_user: "Rejoins d'abord un groupe.",
     not_ready: 'Scores en ligne pas encore prêts : réessaie.'
   };
   function message(error) { return MESSAGES[error && error.code] || 'Erreur : ' + (error && (error.code || error.message) || error); }
@@ -111,6 +111,8 @@
     if (el) el.addEventListener('click', guard(el, fn));
   }
 
+  function nicknameOf(localUser) { return root.PlayerUI ? root.PlayerUI.nicknameOf(localUser) : suggestedNickname(localUser); }
+  function descriptionOf(localUser) { return root.PlayerUI ? root.PlayerUI.descriptionOf(localUser) : ''; }
   function suggestedNickname(name) {
     var plain = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
     return (plain || 'Joueur').slice(0, 20);
@@ -159,18 +161,10 @@
       });
     });
   }
-  /* Affiche le formulaire de modification du profil en ligne (ou de création s'il n'existe pas encore). */
-  function openEditor() {
-    var form = body && body.querySelector('#sc-editform, #sc-createform');
-    if (!form) return;
-    showForm(form);
-    form.scrollIntoView();
-  }
-
   // ---------- écrans ----------
   function restoreFormHtml(localUser) {
-    return '<p>' + toggleHtml('sc-restoreform', 'J\'ai déjà un compte : restaurer') + '</p>' + formHtml('sc-restoreform',
-      '<p class="sc-note">Sur l\'ancien appareil, relève l\'identifiant du joueur dans son profil en ligne. Il faut y avoir fait au moins une sauvegarde.</p>' +
+    return '<p>' + toggleHtml('sc-restoreform', 'Restaurer depuis un autre poste') + '</p>' + formHtml('sc-restoreform',
+      '<p class="sc-note">Sur l\'autre poste, relève l\'identifiant du joueur dans la partie Sauvegarde de son profil. Il faut y avoir fait au moins une sauvegarde.</p>' +
       '<p><label>Identifiant <input id="sc-rid" size="24" autocomplete="off"></label></p>' +
       '<p><label>Pseudo du joueur sur cet appareil <input id="sc-rname" maxlength="40" value="' + esc(localUser) + '"></label></p>' +
       '<button type="button" id="sc-restore">Restaurer</button> ' + cancelHtml('sc-restoreform'));
@@ -189,24 +183,30 @@
     });
   }
 
+  /* Joueur sans compte en ligne : il n'existe que par les groupes. Rejoindre un groupe crée le compte avec le pseudo et la
+   * description du joueur (modifiables par le stylo de la carte du joueur). */
   function renderCreate(localUser) {
     body.innerHTML =
-      '<h3>Mon profil en ligne</h3>' +
-      '<p>Pour comparer tes scores avec ceux d\'un groupe, crée ton profil en ligne. Le pseudo et la description sont visibles par les membres des groupes que tu rejoins : <b>pas de nom réel</b>.</p>' +
-      '<p>' + toggleHtml('sc-createform', 'Créer mon profil en ligne') + '</p>' +
-      formHtml('sc-createform',
-        '<label class="sc-field">Pseudo <input id="sc-nick" maxlength="20" value="' + esc(suggestedNickname(localUser)) + '"></label>' +
-        '<label class="sc-field">Description <input id="sc-desc" maxlength="40" placeholder="Facultative, visible dans les groupes" value="' + esc(root.PlayerUI ? root.PlayerUI.descriptionOf(localUser) : '') + '"></label>' +
+      '<p>Aucun groupe pour l\'instant.</p>' +
+      '<p>' + toggleHtml('sc-joinform', 'Rejoindre un groupe') + '</p>' +
+      formHtml('sc-joinform',
+        '<label class="sc-field">Groupe <input id="sc-gname" maxlength="40"></label>' +
+        '<label class="sc-field">Secret <input id="sc-gsecret" maxlength="64" autocomplete="off"></label>' +
+        '<div class="sc-note" style="margin-bottom:8px">Tu rejoins avec le pseudo « <b>' + esc(nicknameOf(localUser)) + '</b> »' + (descriptionOf(localUser) ? ' et la description « ' + esc(descriptionOf(localUser)) + ' »' : '') + ' (modifiables avec le crayon de ta carte).</div>' +
         categoryFieldHtml(categoryOf(localUser)) +
-        '<button type="button" id="sc-create">Créer mon profil</button> ' + cancelHtml('sc-createform')) +
+        '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform')) +
       (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
     bindToggles();
-    on('sc-create', async function () {
+    on('sc-join', async function () {
+      var name = $('sc-gname').value.trim(), secret = $('sc-gsecret').value.trim();
       var chosen = body.querySelector('input[name="sc-cat"]:checked'), fixed = CATEGORY_ICONS[categoryOf(localUser)];
       if (host.category && !chosen && !fixed) { status('Choisis ta catégorie : collégien ou adulte.', 'err'); return; }
-      root.Scoring.createUser(localUser, $('sc-nick').value.trim(), $('sc-desc').value.trim());
+      root.Scoring.createUser(localUser, nicknameOf(localUser), descriptionOf(localUser));
       if (chosen && !fixed) { try { root.localStorage.setItem(CATEGORY_KEY + localUser, chosen.value); } catch (e) { /* stockage indisponible */ } }
       await render();
+      showForm($('sc-joinform'));
+      $('sc-gname').value = name; $('sc-gsecret').value = secret;
+      $('sc-join').click();
     });
     bindRestore();
   }
@@ -228,19 +228,7 @@
   async function renderProfile(localUser) {
     var S = root.Scoring, st = S.state(localUser), groups = S.groups(localUser), names = groups.map(function (g) { return g.group_name; });
     var chosen = lastGroup(names);
-    var html = '<h3>Mon profil en ligne</h3>' +
-      '<p>Pseudo : <b>' + esc(st.nickname) + '</b>' + (st.description ? ' · Description : <b>' + esc(st.description) + '</b>' : '') + '</p>' +
-      '<p>' + toggleHtml('sc-editform', 'Modifier mon pseudo et ma description') + '</p>' +
-      formHtml('sc-editform',
-        '<label class="sc-field">Pseudo <input id="sc-nick" maxlength="20" value="' + esc(st.nickname) + '"></label>' +
-        '<label class="sc-field">Description <input id="sc-desc" maxlength="40" placeholder="Facultative, visible dans les groupes" value="' + esc(st.description) + '"></label>' +
-        categoryFieldHtml(categoryOf(localUser)) +
-        '<button type="button" id="sc-savedesc">Enregistrer</button> ' + cancelHtml('sc-editform')) +
-      '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
-      '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
-      '<p class="sc-warn">Cet identifiant donne accès à ton compte (scores sauvegardés, groupes) : ne le partage pas.</p>' +
-
-      '<h3>Mes groupes</h3>' +
+    var html = '' +
       (groups.length ? groups.map(function (g) {
         return '<div class="sc-group" data-g="' + esc(g.group_name) + '"><b>' + esc(g.group_name) + '</b>' +
           '<span class="sc-secret" data-secret></span>' +
@@ -273,7 +261,10 @@
         '<div id="sc-boardout"></div>';
     }
     if (host.compile) {
-      html += '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre appareil. Une sauvegarde par jour.</p>' +
+      html += '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre poste. Une sauvegarde par jour.</p>' +
+        '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
+        '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
+        '<p class="sc-warn">Cet identifiant donne accès à ton compte (scores sauvegardés, groupes) : ne le partage pas.</p>' +
         '<button type="button" id="sc-backup">Sauvegarder mes scores</button>';
     }
     html += '<div id="sc-conflict"></div><div class="sc-status" id="sc-status"></div>' +
@@ -281,11 +272,6 @@
     body.innerHTML = html;
     bindToggles();
 
-    on('sc-savedesc', async function () {
-      S.updateProfile(localUser, { nickname: $('sc-nick').value.trim(), description: $('sc-desc').value.trim() });
-      await render();
-      status('Pseudo et description enregistrés : ils changent dans les groupes au prochain partage de score.', 'ok');
-    });
     var pidShown = false;
     on('sc-showpid', async function () {
       pidShown = !pidShown;
@@ -436,7 +422,7 @@
     2: { title: 'Lycéen ou adulte', src: 'data:image/png;base64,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' }
   };
   var CATEGORY_KEY = 'scoring:category:';
-  /* Catégorie choisie à la création du profil en ligne, sinon celle du jeu. */
+  /* Catégorie choisie en rejoignant un premier groupe, sinon celle du jeu. */
   function categoryOf(localUser) {
     var own = host.category && host.category();
     if (CATEGORY_ICONS[own]) return own;
@@ -557,7 +543,6 @@
   root.ScoringUI = {
     categoryIcon: categoryIcon,
     mount: mount,
-    openEditor: openEditor,
     renderRanking: renderRanking
   };
 })(window);
