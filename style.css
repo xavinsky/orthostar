@@ -359,7 +359,21 @@ details.custom > summary{cursor:pointer; font-family:var(--fh); font-weight:700;
 .mode-switch button + button{border-left:1px solid var(--border);}
 .mode-switch button.on{background:var(--h1); color:#fff;}
 
-/* Bouton de thème (theme.js), tout à droite de la barre du haut */
-.nav .theme-toggle{margin-left:auto; background:none; border:0; color:var(--nav-text); font:inherit; font-size:1.25em; line-height:1; cursor:pointer; padding:5px 10px; border-radius:6px;}
-.nav .theme-toggle:hover{background:var(--nav-hover);}
-.nav .version ~ .theme-toggle{margin-left:0;}
+/* Bascule clair/sombre (theme.js), tout à droite de la barre du haut */
+#theme-toggle{
+  flex:none; width:26px; height:26px; margin:0 6px 0 10px; padding:0; border:none; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; cursor:pointer;
+  background:transparent; color:var(--nav-text); opacity:.75;
+  transition:background .15s ease, transform .15s ease, opacity .15s ease;
+}
+#theme-toggle:hover{background:var(--nav-hover); opacity:1; transform:translateY(-1px);}
+#theme-toggle:focus-visible{outline:2px solid var(--nav-text); outline-offset:2px;}
+.nav #theme-toggle{margin-left:auto;}
+.nav .version ~ #theme-toggle{margin-left:0;}
+#theme-toggle .icon-moon{display:none;}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) #theme-toggle .icon-sun{display:none;}
+  :root:not([data-theme="light"]) #theme-toggle .icon-moon{display:block;}
+}
+:root[data-theme="dark"] #theme-toggle .icon-sun{display:none;}
+:root[data-theme="dark"] #theme-toggle .icon-moon{display:block;}
