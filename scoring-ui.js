@@ -185,8 +185,7 @@
         '<label class="sc-field">Groupe <input id="sc-gname" maxlength="40"></label>' +
         '<label class="sc-field">Secret <input id="sc-gsecret" maxlength="64" autocomplete="off"></label>' +
         '<div class="sc-note" style="margin-bottom:8px">Tu rejoins avec le pseudo « <b>' + esc(nicknameOf(localUser)) + '</b> »' + (descriptionOf(localUser) ? ' et la description « ' + esc(descriptionOf(localUser)) + ' »' : '') + ' (modifiables avec le crayon de ta carte).</div>' +
-        newGroupLinkHtml() +
-        '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform')) +
+        '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform') + newGroupLinkHtml()) +
       (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
     bindToggles();
     on('sc-join', async function () {
@@ -228,8 +227,7 @@
       '<p>' + toggleHtml('sc-joinform', groups.length ? 'Rejoindre un autre groupe' : 'Rejoindre un groupe') + '</p>' +
       formHtml('sc-joinform',
         '<p><label>Groupe <input id="sc-gname" maxlength="40" size="14"></label> <label>Secret <input id="sc-gsecret" maxlength="64" size="12" autocomplete="off"></label></p>' +
-        newGroupLinkHtml() +
-        '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform')) +
+        '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform') + newGroupLinkHtml()) +
 
       '<h3>Partager mon score</h3>';
     if (!groups.length) {
