@@ -368,12 +368,13 @@
       on('sc-share', share);
       // Envoie d'un coup toutes les mesures (tous les jeux) dont le score a changé et dont le quota du jour le permet.
       async function shareAll() {
-        var g = $('sc-sgroup').value, done = [], current = [], blocked = [], empty = [];
+        var g = $('sc-sgroup').value, done = [], blocked = [], empty = [];
         try { root.localStorage.setItem(LAST_GROUP, g); } catch (e) { /* stockage indisponible */ }
         for (var i = 0; i < host.metrics.length; i++) {
           var m = host.metrics[i], value = Number(await m.value()) || 0, known = publishedValue(localUser, g, m);
           if (value <= 0) { empty.push(m.label); continue; }
-          if (known !== null && known >= value) { current.push(m.label); continue; }
+          // Même sans progression, le score est renvoyé : le serveur met alors à jour le pseudo et la description.
+          if (known !== null && known > value) value = known;
           if (S.remaining(localUser, g, mName(m), m.game) <= 0) { blocked.push(m.label); continue; }
           var result = await S.submit(localUser, g, mName(m), value, m.game);
           if (result.code === 1) { askDescription(localUser, result.proposed_description, shareAll); return; }
@@ -383,7 +384,6 @@
         }
         var parts = [];
         if (done.length) parts.push('Partagé dans « ' + g + ' » : ' + done.join(', ') + '.');
-        if (current.length) parts.push('Déjà à jour : ' + current.join(', ') + '.');
         if (blocked.length) parts.push('Limite d\'envois du jour atteinte : ' + blocked.join(', ') + '.');
         if (empty.length) parts.push('Pas encore de score : ' + empty.join(', ') + '.');
         status(parts.join(' '), blocked.length && !done.length ? 'err' : 'ok');
