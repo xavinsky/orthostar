@@ -175,7 +175,7 @@
   }
 
   /** Section « Mes groupes » : le panneau de scores en ligne, affiché dans la page. */
-  function renderOnline(element, host) {
+  function renderOnline(element, host, backupElement) {
     var doc = root.document;
     element.textContent = '';
     var section = doc.createElement('section');
@@ -192,6 +192,7 @@
     var inner = doc.createElement('div');
     section.append(title, inner);
     element.appendChild(section);
+    if (backupElement) host.backupMount = backupElement;
     host.helpUrl = host.helpUrl || options.helpUrl || 'aide.html';
     if (root.ScoringUI) root.ScoringUI.mount(inner, host);
     else inner.textContent = 'Les scores en ligne ne sont pas disponibles dans cette version.';
@@ -299,7 +300,7 @@
       actions.appendChild(button('Nouveau joueur', options.primaryClass, function () {
         if (formBox.firstChild) formBox.textContent = ''; else newPlayerForm(formBox);
       }));
-      if (options.restoreHost && root.ScoringUI && root.ScoringUI.mountRestore) {
+      if (!selected() && options.restoreHost && root.ScoringUI && root.ScoringUI.mountRestore) {
         actions.appendChild(button('Restaurer depuis un autre poste', options.ghostClass, function () {
           if (formBox.firstChild) formBox.textContent = ''; else root.ScoringUI.mountRestore(formBox, options.restoreHost());
         }));

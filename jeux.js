@@ -969,13 +969,16 @@ function adoptPlayer(name) {
   state.player = name; state.category = category;
   state.records = loadRecords(name); saveRecords(name, state.records);
   refreshProfileLabel();
+  // Scores déposés par la restauration d'EduStar : rangés ici, avec les révisions d'exercice de ce jeu.
+  var pending = null, pendingKey = PREFIX + 'pending_restore:' + name;
+  try { pending = JSON.parse(localStorage.getItem(pendingKey)); localStorage.removeItem(pendingKey); } catch (e) { /* rien en attente */ }
+  if (pending) restoreOnline(name, { orthostar: pending });
 }
 function configurePlayerUI() {
   if (!window.PlayerUI) return;
   window.PlayerUI.configure({
     games: ['orthostar', 'verbstar'], primaryClass: 'btn primary', ghostClass: 'btn ghost', inputClass: 'text-input',
     helpUrl: '../edustar/aide.html',
-    restoreHost: function () { return onlineHost(''); },
     onSelect: adoptPlayer,
     onLogout: function () { state.player = ''; state.category = null; state.records = {}; refreshProfileLabel(); renderProfile(); },
     onChange: function () { if (state.screen !== 'quiz') renderSetup(); goTab('jeu'); }
@@ -1008,11 +1011,12 @@ function renderProfile() {
         '<div class="star-glyphs' + (e.stars ? ' has' : '') + '">' + starGlyphs(e.stars, maxStars(e.r.handicap)) + '</div>' +
         (e.stars === 0 ? '<button type="button" class="btn ghost trash" data-del="' + esc(e.key) + '" title="Supprimer cette ligne">Supprimer</button>' : '<span></span>') + '</div>';
     }).join('') + '</div>' : '<p class="muted">Aucune partie terminée pour l\'instant. Joue une partie pour remplir ton profil !</p>') +
+    '<div id="backupMount"></div>' +
     '<div class="reset-block">' +
     '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>' +
     '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button></div>';
 
-  if (window.PlayerUI) window.PlayerUI.renderOnline($('onlineMount'), onlineHost(state.player.trim()));
+  if (window.PlayerUI) window.PlayerUI.renderOnline($('onlineMount'), onlineHost(state.player.trim()), $('backupMount'));
   Array.prototype.forEach.call(document.querySelectorAll('.trash'), function (b) {
     b.addEventListener('click', function () { delete state.records[b.getAttribute('data-del')]; saveRecords(state.player, state.records); renderProfile(); });
   });
@@ -1072,16 +1076,6 @@ renderPlayerSelect();
 // Entrées de sauvegarde : une par ligne de score gagnée (clé = comboKey@révision, valeur = étoiles), plus la catégorie
 // du joueur (`category`, nécessaire pour retrouver le handicap) et le record du challenge du mois en points
 // (`challenge:AAAA-MM`). Les métriques en ligne portent aussi le mois (`stars:AAAA-MM`, `challenge:AAAA-MM`).
-function compileOnline() {
-  var user = state.player.trim(), records = loadRecords(user), entries = {};
-  Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k + '@' + (records[k].rev || FIRST_RELEASE_MONTH)] = n; });
-  var category = loadCategory(user);
-  if (category) entries.category = category;
-  var c = loadChallenge(user);
-  if (c && c.points > 0) entries['challenge:' + currentMonth()] = c.points;
-  return { orthostar: entries };
-}
-// Recrée un record minimal par ligne sauvegardée, sans jamais baisser un record local.
 function restoreOnline(localUser, data) {
   var saved = (data && data.orthostar) || {};
   // Sans catégorie sauvegardée, rien n'est inventé : le jeu la demandera à la prochaine sélection du joueur.
@@ -1121,9 +1115,7 @@ function onlineHost(localUser) {
     ],
     category: function () { return loadCategory(localUser); },
     onShared: function () { goTab('classement'); },
-    compile: compileOnline,
-    restore: restoreOnline,
-    onRestored: function () { refreshProfileLabel(); renderProfile(); },
+    backupUrl: '../edustar/profil.html',
     buttonClass: 'btn primary'
   };
 }

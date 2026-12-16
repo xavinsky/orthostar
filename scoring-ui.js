@@ -9,6 +9,7 @@
  *     // Une page qui réunit plusieurs jeux (EduStar) précise le jeu de chaque mesure (`game`) et, quand deux mesures ont la
  *     // même métrique (`stars:2026-12` pour deux jeux), un `id` unique et le nom de la métrique envoyée (`name`).
  *     onShared: function (groupe) { facultatif : appelé après un partage réussi (la page ouvre le classement) },
+ *     backupUrl: 'adresse du profil EduStar' : sans `compile`, le panneau renvoie la sauvegarde vers cette page
  *     // `compile` et `restore` sont facultatifs : sans eux, le panneau n'offre ni sauvegarde ni restauration.
  *     compile: function () { return entrées { "<jeu>": { "<clé>": entier } } du joueur courant (ou promesse) },
  *     restore: function (localUser, data) { range les scores restaurés et inscrit le joueur (promesse admise) }
@@ -109,7 +110,7 @@
   function guard(button, fn) {
     return async function () {
       button.disabled = true;
-      activeForm = button.closest('.sc-form');
+      activeForm = button.closest('.sc-form, [data-status]');
       status('…');
       try { await fn(); } catch (error) { status(message(error), 'err'); }
       activeForm = null;
@@ -143,6 +144,31 @@
   function mName(m) { return m.name || m.id; }
 
   // ---------- formulaires d'action : cachés, un bouton les affiche dans un cadre ----------
+  // Hôte sans sauvegarde propre (jeu) : renvoie vers la sauvegarde globale d'EduStar.
+  function backupLinkHtml() {
+    return host.backupUrl ? '<p class="sc-note">La sauvegarde range tes scores dans le cloud pour que tu puisses les remettre sur un autre poste. Elle se fait pour tous les jeux à la fois, dans <a href="' + esc(host.backupUrl) + '">le profil d\'EduStar</a>.</p>' : '';
+  }
+  // Section « Sauvegarde et restauration » : sous les scores de la page si l'hôte fournit `backupMount`, sinon à la suite.
+  function backupSectionHtml(localUser, hasAccount) {
+    var inner = '';
+    if (host.compile) {
+      inner = '<p class="sc-note">La sauvegarde range tes scores dans le cloud (en ligne) pour que tu puisses les remettre sur un autre poste. Une sauvegarde par jour.</p>' + (hasAccount ?
+        '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
+        '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
+        '<p class="sc-warn">Cet identifiant donne accès à ton compte (scores sauvegardés, groupes) : ne le partage pas.</p>' +
+        '<button type="button" id="sc-backup">Sauvegarder mes scores</button>' :
+        '<button type="button" id="sc-backup0">Sauvegarder mes scores</button>');
+    } else inner = backupLinkHtml();
+    if (host.restore) inner += restoreFormHtml(hasAccount ? '' : localUser);
+    if (!inner) return '';
+    return '<section id="sc-backup-sec" data-status><h2>Sauvegarde et restauration</h2>' + inner + '</section>';
+  }
+  function placeBackup(html) {
+    if (!host.backupMount) return html;
+    host.backupMount.classList.add('sc-body');
+    host.backupMount.innerHTML = html;
+    return '';
+  }
   function newGroupLinkHtml() {
     return '<p class="sc-note"><a href="' + esc((host.helpUrl || 'aide.html') + '#groupes') + '">Créer un nouveau groupe</a> : un groupe se crée sur demande, voir l\'aide.</p>';
   }
@@ -155,18 +181,20 @@
     if (field) field.focus();
   }
   function bindToggles() {
-    Array.prototype.forEach.call(body.querySelectorAll('[data-toggle]'), function (b) {
+    var zones = [body, host.backupMount].filter(Boolean);
+    zones.forEach(function (zone) { Array.prototype.forEach.call(zone.querySelectorAll('[data-toggle]'), bindToggle); });
+    function bindToggle(b) {
       b.addEventListener('click', function () {
-        var form = body.querySelector('#' + b.getAttribute('data-toggle'));
+        var form = root.document.getElementById(b.getAttribute('data-toggle'));
         if (!form) return;
         if (form.hidden) showForm(form); else form.hidden = true;
       });
-    });
+    }
   }
   // ---------- écrans ----------
   function restoreFormHtml(localUser) {
     return '<p>' + toggleHtml('sc-restoreform', 'Restaurer depuis un autre poste') + '</p>' + formHtml('sc-restoreform',
-      '<p class="sc-note">Sur l\'autre poste, relève l\'identifiant du joueur dans la partie Sauvegarde de son profil. Il faut y avoir fait au moins une sauvegarde.</p>' +
+      '<p class="sc-note">La restauration récupère dans le cloud les scores sauvegardés sur un autre poste. Sur cet autre poste, relève l\'identifiant du joueur dans la partie Sauvegarde de son profil. Il faut y avoir fait au moins une sauvegarde.</p>' +
       '<p><label>Identifiant <input id="sc-rid" size="24" autocomplete="off"></label></p>' +
       '<p><label>Pseudo du joueur sur cet appareil <input id="sc-rname" maxlength="40" value="' + esc(localUser) + '"></label></p>' +
       '<button type="button" id="sc-restore">Restaurer</button> ' + cancelHtml('sc-restoreform'));
@@ -196,9 +224,7 @@
         '<label class="sc-field">Secret <input id="sc-gsecret" maxlength="64" autocomplete="off"></label>' +
         '<div class="sc-note" style="margin-bottom:8px">Tu rejoins avec le pseudo « <b>' + esc(nicknameOf(localUser)) + '</b> »' + (descriptionOf(localUser) ? ' et la description « ' + esc(descriptionOf(localUser)) + ' »' : '') + ' (modifiables avec le crayon de ta carte).</div>' +
         '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform') + newGroupLinkHtml()) +
-      (host.compile ? '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre poste. Une sauvegarde par jour.</p>' +
-        '<button type="button" id="sc-backup0">Sauvegarder mes scores</button>' : '') +
-      (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
+      '<div class="sc-status" id="sc-status"></div>' + placeBackup(backupSectionHtml(localUser, false));
     bindToggles();
     on('sc-backup0', async function () {
       root.Scoring.createUser(localUser, nicknameOf(localUser), descriptionOf(localUser));
@@ -246,11 +272,11 @@
         '<p><label>Groupe <input id="sc-gname" maxlength="40" size="14"></label> <label>Secret <input id="sc-gsecret" maxlength="64" size="12" autocomplete="off"></label></p>' +
         '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform') + newGroupLinkHtml()) +
 
-      '<h3>Partager mon score</h3>';
+      '<h2>Partager mes scores</h2>';
     if (!groups.length) {
       html += '<p>Rejoins d\'abord un groupe.</p>';
     } else {
-      html += '<p>' + toggleHtml('sc-shareform', 'Partager mes scores') + '</p>' +
+      html += '<p>' + toggleHtml('sc-shareform', 'Partager') + '</p>' +
         formHtml('sc-shareform',
           '<p><label>Groupe <select id="sc-sgroup">' + groupOptions(names, chosen) + '</select></label> ' +
           '<label>Score <select id="sc-smetric">' + metricOptions() + '</select></label></p>' +
@@ -258,15 +284,7 @@
           (host.metrics.length > 1 ? ' <button type="button" id="sc-shareall">Partager tous mes scores</button>' : '') + ' ' + cancelHtml('sc-shareform') +
           '<p class="sc-note">3 envois par jour au plus, pour chaque groupe et chaque type de score. Rien n\'est envoyé sans ton clic.</p>');
     }
-    if (host.compile) {
-      html += '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre poste. Une sauvegarde par jour.</p>' +
-        '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
-        '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
-        '<p class="sc-warn">Cet identifiant donne accès à ton compte (scores sauvegardés, groupes) : ne le partage pas.</p>' +
-        '<button type="button" id="sc-backup">Sauvegarder mes scores</button>';
-    }
-    html += '<div id="sc-conflict"></div><div class="sc-status" id="sc-status"></div>' +
-      (host.restore ? restoreFormHtml('') : '');
+    html += '<div id="sc-conflict"></div><div class="sc-status" id="sc-status"></div>' + placeBackup(backupSectionHtml('', true));
     body.innerHTML = html;
     bindToggles();
 
@@ -378,6 +396,7 @@
 
   async function render() {
     var S = root.Scoring;
+    if (host.backupMount) host.backupMount.textContent = '';
     if (!S) { body.innerHTML = '<p>Les scores en ligne ne sont pas disponibles dans cette version.</p>'; return; }
     await S.ready();
     var localUser = activeUser;
