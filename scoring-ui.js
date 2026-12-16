@@ -515,7 +515,7 @@
     if (!rows.length && !canShare) return '';
     return title + (rows.length
       ? rankTable(rows.map(function (r) {
-        return rowHtml(r.rank, r.nickname, r.description, fmt(metric, r.value), r === mine, categories[rowKey(r.nickname, r.description)]);
+        return rowHtml(r.rank, r.nickname, r.description ? '(' + r.description + ')' : '', fmt(metric, r.value), r === mine, categories[rowKey(r.nickname, r.description)]);
       }).join(''))
       : '') +
       (canShare
