@@ -500,7 +500,7 @@
     if (CATEGORY_ICONS[own]) return own;
     var stored = 0;
     try { stored = parseInt(root.localStorage.getItem(CATEGORY_KEY + localUser), 10); } catch (e) { /* stockage indisponible */ }
-    return CATEGORY_ICONS[stored] ? stored : 0;
+    return CATEGORY_ICONS[stored] ? stored : 1; // profil sans catégorie : « collégien ou étranger », comme à la restauration
   }
   function categoryIcon(category, size) {
     var icon = CATEGORY_ICONS[category];
