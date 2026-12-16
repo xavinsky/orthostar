@@ -81,6 +81,12 @@
     '.sc-warn{font-size:.85em;color:#8a5a00}' +
     '.sc-group{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 0;border-bottom:1px dotted #ccc}' +
     '.sc-group b{flex:1 1 8em}' +
+    '.sc-rank{width:100%;border-collapse:collapse;margin:6px 0 12px;background:#fff;color:#1c2333;box-shadow:0 5px 16px rgba(30,50,100,.18)}' +
+    '.sc-rank th{background:#e4eaf7;color:#1f3a7a;padding:6px 10px;text-align:left;border-bottom:1px solid #c9d4ee}' +
+    '.sc-rank td{padding:6px 10px;border-bottom:1px solid #e3e7f0}.sc-rank tbody tr:nth-child(even) td{background:#f5f7fc}' +
+    '.sc-rank .r{width:3em;text-align:right}.sc-rank .v{text-align:right;white-space:nowrap;font-weight:600}' +
+    '.sc-rank tr.me td{background:#fff1c9;font-weight:700}.sc-rank .muted{opacity:.7;font-size:.85em;font-weight:400}' +
+    '.sc-rank img,.sc-rank svg{vertical-align:middle;margin-right:6px}' +
     '.sc-table{width:100%;border-collapse:collapse}.sc-table td,.sc-table th{padding:3px 6px;border-bottom:1px solid #ddd;text-align:left}' +
     '.sc-table td:last-child,.sc-table th:last-child{text-align:right}' +
     '.sc-secret{font-family:monospace}';
@@ -487,11 +493,13 @@
   }
   function fmt(metric, value) { return metric.format ? metric.format(value) : String(value); }
   function rowHtml(rank, name, note, valueText, me, category) {
-    return '<div class="profile-row' + (me ? ' me lb-me' : '') + '"><div class="lb-name"><span class="lb-rank">' + esc(rank) + '</span>' + categoryIcon(category) + esc(name) +
-      (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</div>' +
-      '<div class="star-glyphs has">' + esc(valueText) + '</div><span></span></div>';
+    return '<tr' + (me ? ' class="me"' : '') + '><td class="r">' + esc(rank) + '</td><td>' + categoryIcon(category) + esc(name) +
+      (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</td>' +
+      '<td class="v">' + esc(valueText) + '</td></tr>';
   }
-
+  function rankTable(rowsHtml) {
+    return '<table class="sc-rank"><thead><tr><th class="r">#</th><th>Joueur</th><th class="v">Score</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+  }
   async function groupSection(S, localUser, st, group, metric, total, buttonClass) {
     var title = '<h4>' + esc(metric.label) + '</h4>', rows;
     try { rows = await S.leaderboard(localUser, group, mName(metric), metric.game); }
@@ -502,9 +510,9 @@
     var published = publishedValue(localUser, group, metric), left = S.remaining(localUser, group, mName(metric), metric.game);
     var canShare = total > 0 && (published === null || total > published);
     return title + (rows.length
-      ? '<div class="profile-list">' + rows.map(function (r) {
+      ? rankTable(rows.map(function (r) {
         return rowHtml(r.rank, r.nickname, r.description, fmt(metric, r.value), r === mine, categories[rowKey(r.nickname, r.description)]);
-      }).join('') + '</div>'
+      }).join(''))
       : '<p class="muted">Personne n\'a encore partagé de score ici.</p>') +
       (canShare
         ? '<p><button type="button" class="' + esc(buttonClass) + '" data-sc-share="' + esc(group) + '|' + esc(metric.id) + '"' + (left > 0 ? '' : ' disabled') + '>Partager mon nouveau score (' +
@@ -515,6 +523,7 @@
 
   async function renderRanking(element, options) {
     host = options;
+    ensureStyle();
     var S = root.Scoring, localUser = (options.getLocalUser && options.getLocalUser()) || '';
     var buttonClass = options.buttonClass || 'btn primary', html = '';
     element.innerHTML = '<p class="muted">Chargement du classement…</p>';
@@ -535,12 +544,13 @@
       } catch (e) { html = '<p class="muted">Classement des groupes indisponible : ' + esc(message(e)) + '</p>'; }
     }
     var local = options.local || [];
-    html += '<h3>Classement local</h3>';
-    html += local.some(function (l) { return l.rows.length; })
+    if (!options.local && !html) html = '<p class="muted">Rejoins un groupe dans ton profil pour voir son classement.</p>';
+    if (options.local) html += '<h3>Classement local</h3>';
+    if (options.local) html += local.some(function (l) { return l.rows.length; })
       ? local.map(function (l) {
         var metric = options.metrics.filter(function (x) { return x.id === l.metric; })[0] || { label: l.metric };
         return '<h4>' + esc(metric.label) + '</h4>' + (l.rows.length
-          ? '<div class="profile-list">' + l.rows.map(function (r, i) { return rowHtml(i + 1, r.name, r.note, fmt(metric, r.value), r.me); }).join('') + '</div>'
+          ? rankTable(l.rows.map(function (r, i) { return rowHtml(i + 1, r.name, r.note, fmt(metric, r.value), r.me); }).join(''))
           : '<p class="muted">Personne pour l\'instant.</p>');
       }).join('')
       : '<p class="muted">Personne au classement pour l\'instant. Termine une partie pour y apparaître !</p>';
