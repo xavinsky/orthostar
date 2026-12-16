@@ -65,6 +65,8 @@ li{margin:.12em 0;}
 .nav{position:sticky; top:0; z-index:10; background:var(--nav-bg); filter:var(--shadow);
   border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; padding:5px 12px; flex-wrap:wrap;}
 .brand{font-family:var(--fh); font-weight:700; color:var(--nav-text); text-decoration:none; font-size:1.08em;}
+.nav .home-link{display:flex; flex:none; margin:-7px 0; filter:drop-shadow(0 0 2px rgba(255,255,255,.65));}
+.nav .home-link:hover{filter:brightness(1.15);}
 .nav ul{list-style:none; display:flex; flex-wrap:wrap; gap:3px; margin:0; padding:0;}
 .nav li{margin:0;}
 .nav a.item{display:block; padding:5px 10px; color:var(--nav-text); text-decoration:none; border-radius:var(--r-small);}

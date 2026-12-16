@@ -8,7 +8,7 @@ Jeu de révision de l'orthographe française (lexique, conjugaison, grammaire) p
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Page du jeu : barre de navigation, onglets « Jouer », « Profil » (avec son sous-onglet « Classement ») et « Règles du jeu ». |
+| `index.html` | Page du jeu : barre de navigation, onglets « Jouer », « Profil », « Classement » et « Règles du jeu », icône et lien « Autres jeux » vers EduStar. |
 | `jeux.js` | Fonctionnement du jeu : écrans, tirage, points, records, étoiles, profil, classement. |
 | `conjugaison.js` | Moteur de conjugaison : tables des verbes, fabrication des questions et des pièges. |
 | `lexique.tsv` | **Liste de référence du lexique**, à modifier dans un tableur ou un éditeur de texte (section 11). |
@@ -278,8 +278,7 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
 - Un bouton réinitialise les statistiques par question, avec confirmation. Les étoiles et les records sont conservés.
 
 ### Classement
-- Sous-onglet du Profil (lien « Classement » dans la barre de navigation).
-- Il n'apparaît qu'à partir de **deux joueurs** sur le navigateur : en dessous, le lien du menu, les sous-onglets et les boutons « Voir le classement » sont masqués, et l'adresse `#classement` ramène au profil.
+- Onglet de la barre de navigation, après « Profil ». Même affichage que dans VerbStar (panneau commun `scoring-ui.js`) : classements des groupes liés, puis classement local.
 - Tous les joueurs de ce navigateur, rangés par total d'étoiles, avec leur catégorie. Le joueur en cours est mis en évidence.
 - Dessous, le classement du **challenge total** : les joueurs qui ont un record, rangés par meilleur score.
 - Le classement n'est pas partagé entre ordinateurs ou navigateurs.
@@ -311,7 +310,7 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
   - les réponses forment une grille de deux, avec de grandes zones à toucher ;
   - le tableau de conjugaison passe sur deux colonnes ;
   - les numéros de touche 1 à 4 sont masqués, sur petit écran comme sur écran tactile.
-- Onglets : **Jouer** (le jeu seul), **Profil** et son sous-onglet **Classement**, **Règles du jeu** (toutes les explications). Les écrans de jeu ne contiennent que les textes nécessaires à l'action. Le clavier ne pilote la partie que lorsque l'onglet Jouer est affiché.
+- Onglets : **Jouer** (le jeu seul), **Profil**, **Classement**, **Règles du jeu** (toutes les explications). Les écrans de jeu ne contiennent que les textes nécessaires à l'action. Le clavier ne pilote la partie que lorsque l'onglet Jouer est affiché. L'icône de la barre (manchot d'EduStar, 36 px, comme les menus des sites de tekio.org) et « Autres jeux » ramènent à EduStar pour choisir un autre jeu.
 - Codes couleur :
   - **rubriques** : bleu canard ;
   - **niveaux** : vert, bleu, ambre, rouge bordeaux ;
