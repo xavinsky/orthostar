@@ -53,7 +53,16 @@
 
   var CSS = '' +
     '.sc-body{padding:0 0 6px}' +
-    '.sc-form{border:1px solid #888;border-radius:8px;padding:6px 12px 10px;margin:8px 0;background:rgba(127,127,127,.08)}' +
+    '.sc-form{border:1px solid var(--border,var(--line,#c9d3ea));border-radius:10px;padding:12px 14px;margin:8px 0;max-width:34rem;background:var(--surface,#fff);box-shadow:0 3px 10px rgba(30,50,100,.15)}' +
+    '.sc-form .sc-field{display:grid;gap:3px;font-weight:700;margin:0 0 10px}' +
+    '.sc-form .sc-field input{font-weight:400;padding:7px 10px}' +
+    '.sc-form .sc-fieldlabel{font-weight:700;margin:0 0 4px}' +
+    '.sc-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:10px}' +
+    '.sc-cat{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid var(--border,var(--line,#c9d3ea));border-radius:10px;background:var(--surface,#fff)}' +
+    '.sc-cat strong{display:block}.sc-cat small{display:block;opacity:.8}' +
+    '.sc-cat.pick{cursor:pointer}.sc-cat.pick input{position:absolute;opacity:0;pointer-events:none}' +
+    '.sc-cat.on,.sc-cat:has(input:checked){border-color:var(--h1,var(--accent,#345ab2));background:var(--h1-soft,#e3eaf8)}' +
+    '.sc-cat.on strong,.sc-cat:has(input:checked) strong{color:var(--h1,var(--accent,#345ab2))}' +
     '.sc-form[hidden]{display:none}' +
     '.sc-body h3{margin:14px 0 6px;font-size:.95em;text-transform:uppercase;letter-spacing:.04em;color:var(--sc-accent,#345ab2)}' +
     '.sc-body p,.sc-body li{margin:4px 0;line-height:1.35}' +
@@ -122,6 +131,17 @@
   function mName(m) { return m.name || m.id; }
 
   // ---------- formulaires d'action : cachés, un bouton les affiche dans un cadre ----------
+  var CATEGORY_NAMES = { 1: 'Collégien ou étranger', 2: 'Lycéen ou adulte' };
+  function malusText(category) { return category === 2 ? 'Malus : −1 étoile par exercice' : 'Sans malus'; }
+  function catCardInner(c) { return categoryIcon(c, 40) + '<span><strong>' + CATEGORY_NAMES[c] + '</strong><small>' + malusText(c) + '</small></span>'; }
+  /* Catégorie : carte fixe si le joueur la connaît déjà (elle ne se change pas), sinon deux cartes à choisir. */
+  function categoryFieldHtml(known) {
+    if (!host.category) return '';
+    if (CATEGORY_ICONS[known]) return '<div class="sc-fieldlabel">Je suis</div><div class="sc-cats"><div class="sc-cat on">' + catCardInner(known) + '</div></div>';
+    return '<div class="sc-fieldlabel">Je suis (obligatoire)</div><div class="sc-cats" id="sc-catset">' + [1, 2].map(function (c) {
+      return '<label class="sc-cat pick"><input type="radio" name="sc-cat" value="' + c + '">' + catCardInner(c) + '</label>';
+    }).join('') + '</div>';
+  }
   function formHtml(id, inner) { return '<div class="sc-form" id="' + id + '" hidden>' + inner + '</div>'; }
   function toggleHtml(id, label, quiet) { return '<button type="button"' + (quiet ? ' class="sc-quiet"' : '') + ' data-toggle="' + id + '">' + esc(label) + '</button>'; }
   function cancelHtml(id) { return '<button type="button" class="sc-quiet" data-toggle="' + id + '">Annuler</button>'; }
@@ -175,20 +195,17 @@
       '<p>Pour comparer tes scores avec ceux d\'un groupe, crée ton profil en ligne. Le pseudo et la description sont visibles par les membres des groupes que tu rejoins : <b>pas de nom réel</b>.</p>' +
       '<p>' + toggleHtml('sc-createform', 'Créer mon profil en ligne') + '</p>' +
       formHtml('sc-createform',
-        '<p><label>Pseudo <input id="sc-nick" maxlength="20" value="' + esc(suggestedNickname(localUser)) + '"></label> <span class="sc-note">lettres et chiffres, 20 au plus</span></p>' +
-        '<p><label>Description <input id="sc-desc" maxlength="40" size="28" value="' + esc(root.PlayerUI ? root.PlayerUI.descriptionOf(localUser) : '') + '"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
-        (host.category ? '<fieldset id="sc-catset" style="border:1px solid #888;border-radius:6px;margin:0 0 8px"><legend>Je suis (obligatoire)</legend>' +
-          '<label><input type="radio" name="sc-cat" value="1"> ' + categoryIcon(1) + 'collégien ou étranger</label> ' +
-          '<label><input type="radio" name="sc-cat" value="2"> ' + categoryIcon(2) + 'lycéen ou adulte</label>' +
-          '<div class="sc-note">Cette catégorie apparaît en icône dans les classements de groupe.</div></fieldset>' : '') +
+        '<label class="sc-field">Pseudo <input id="sc-nick" maxlength="20" value="' + esc(suggestedNickname(localUser)) + '"></label>' +
+        '<label class="sc-field">Description <input id="sc-desc" maxlength="40" placeholder="Facultative, visible dans les groupes" value="' + esc(root.PlayerUI ? root.PlayerUI.descriptionOf(localUser) : '') + '"></label>' +
+        categoryFieldHtml(categoryOf(localUser)) +
         '<button type="button" id="sc-create">Créer mon profil</button> ' + cancelHtml('sc-createform')) +
       (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
     bindToggles();
     on('sc-create', async function () {
-      var chosen = body.querySelector('input[name="sc-cat"]:checked');
-      if (host.category && !chosen) { status('Choisis ta catégorie : collégien ou adulte.', 'err'); return; }
+      var chosen = body.querySelector('input[name="sc-cat"]:checked'), fixed = CATEGORY_ICONS[categoryOf(localUser)];
+      if (host.category && !chosen && !fixed) { status('Choisis ta catégorie : collégien ou adulte.', 'err'); return; }
       root.Scoring.createUser(localUser, $('sc-nick').value.trim(), $('sc-desc').value.trim());
-      if (chosen) { try { root.localStorage.setItem(CATEGORY_KEY + localUser, chosen.value); } catch (e) { /* stockage indisponible */ } }
+      if (chosen && !fixed) { try { root.localStorage.setItem(CATEGORY_KEY + localUser, chosen.value); } catch (e) { /* stockage indisponible */ } }
       await render();
     });
     bindRestore();
@@ -215,8 +232,9 @@
       '<p>Pseudo : <b>' + esc(st.nickname) + '</b>' + (st.description ? ' · Description : <b>' + esc(st.description) + '</b>' : '') + '</p>' +
       '<p>' + toggleHtml('sc-editform', 'Modifier mon pseudo et ma description') + '</p>' +
       formHtml('sc-editform',
-        '<p><label>Pseudo <input id="sc-nick" maxlength="20" size="20" value="' + esc(st.nickname) + '"></label> <span class="sc-note">lettres et chiffres, 20 au plus</span></p>' +
-        '<p><label>Description <input id="sc-desc" maxlength="40" size="28" value="' + esc(st.description) + '"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
+        '<label class="sc-field">Pseudo <input id="sc-nick" maxlength="20" value="' + esc(st.nickname) + '"></label>' +
+        '<label class="sc-field">Description <input id="sc-desc" maxlength="40" placeholder="Facultative, visible dans les groupes" value="' + esc(st.description) + '"></label>' +
+        categoryFieldHtml(categoryOf(localUser)) +
         '<button type="button" id="sc-savedesc">Enregistrer</button> ' + cancelHtml('sc-editform')) +
       '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
       '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
@@ -420,9 +438,11 @@
   var CATEGORY_KEY = 'scoring:category:';
   /* Catégorie choisie à la création du profil en ligne, sinon celle du jeu. */
   function categoryOf(localUser) {
+    var own = host.category && host.category();
+    if (CATEGORY_ICONS[own]) return own;
     var stored = 0;
     try { stored = parseInt(root.localStorage.getItem(CATEGORY_KEY + localUser), 10); } catch (e) { /* stockage indisponible */ }
-    return CATEGORY_ICONS[stored] ? stored : (host.category && host.category());
+    return CATEGORY_ICONS[stored] ? stored : 0;
   }
   function categoryIcon(category, size) {
     var icon = CATEGORY_ICONS[category];
