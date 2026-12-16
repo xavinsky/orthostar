@@ -245,6 +245,7 @@ function renderPlayerSelect() {
     }).join('') + '</div></div>' +
     '<div class="actions"><button class="btn primary" id="continueBtn" type="button">Continuer</button>' +
     '<button class="btn ghost" id="profileLink" type="button">Voir mon profil</button>' +
+    '<button class="btn ghost" id="onlineLink" type="button">Scores en ligne</button>' +
     '<button class="btn ghost ranking-only" id="leaderboardLink" type="button">Voir le classement</button></div>';
 
   var input = $('nameInput');
@@ -291,6 +292,7 @@ function renderPlayerSelect() {
   $('continueBtn').addEventListener('click', function () { choose(renderSetup); });
   $('profileLink').addEventListener('click', function () { choose(function () { renderSetup(); goTab('profil'); }); });
   $('leaderboardLink').addEventListener('click', function () { goTab('classement'); });
+  $('onlineLink').addEventListener('click', function () { openOnlineScores(state.player.trim()); });
   input.focus();
 }
 
@@ -949,8 +951,10 @@ function renderProfile() {
     '<div class="reset-block">' +
     '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>' +
     '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button>' +
+    '<button class="btn ghost" id="onlineProfileBtn" type="button">Scores en ligne</button>' +
     '<button class="btn ghost" id="playerBtn" type="button">Changer de joueur</button></div>';
 
+  $('onlineProfileBtn').addEventListener('click', function () { openOnlineScores(state.player.trim()); });
   Array.prototype.forEach.call(document.querySelectorAll('.trash'), function (b) {
     b.addEventListener('click', function () { delete state.records[b.getAttribute('data-del')]; saveRecords(state.player, state.records); renderProfile(); });
   });
@@ -1011,6 +1015,60 @@ document.addEventListener('keydown', function (e) {
 });
 
 renderPlayerSelect();
+/* ================= SCORES EN LIGNE (panneau commun scoring-ui.js, facultatif) ================= */
+// Entrées de sauvegarde : une par ligne de score gagnée (clé = comboKey, valeur = étoiles), plus la catégorie du
+// joueur (`category`, nécessaire pour retrouver le handicap) et le record du challenge total en points.
+function compileOnline() {
+  var user = state.player.trim(), records = loadRecords(user), entries = {};
+  Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k] = n; });
+  entries.category = loadCategory(user) || 1;
+  var c = loadChallenge(user);
+  if (c && c.points > 0) entries['challenge:total'] = c.points;
+  return { orthostar: entries };
+}
+// Recrée un record minimal par ligne sauvegardée, sans jamais baisser un record local.
+function restoreOnline(localUser, data) {
+  var saved = (data && data.orthostar) || {};
+  var category = CATEGORIES[saved.category] ? saved.category : 1, hc = CATEGORIES[category].handicap;
+  saveCategory(localUser, category);
+  var records = loadRecords(localUser);
+  Object.keys(saved).forEach(function (key) {
+    var parts = key.split('|'), n = saved[key];
+    if (parts.length !== 2 || !(n > 0)) return;
+    var kinds = parts[0].split('+'), levels = parts[1].split('+').map(Number);
+    if (!kinds.every(function (k) { return KINDS[k]; }) || !levels.every(function (l) { return LEVELS[l]; })) return;
+    if (starsFor(records[key]) >= n) return;
+    records[key] = { factor: factorForStars(Math.min(5, n + hc)), points: MIN_VICTORY_POINTS_FOR_STARS, victory: true, handicap: hc, kinds: kinds, levels: levels };
+  });
+  saveRecords(localUser, records);
+  var points = saved['challenge:total'], before = loadChallenge(localUser);
+  if (points > 0 && (!before || points > before.points)) {
+    saveJson('challenge:' + localUser, { points: points, answered: 0, completed: false, ts: Date.now() });
+    updateLeaderboard(localUser);
+  }
+  if (state.knownPlayers.indexOf(localUser) < 0) { state.knownPlayers.push(localUser); saveKnownPlayers(state.knownPlayers); }
+  state.player = localUser; state.category = category; state.records = records;
+}
+function openOnlineScores(localUser) {
+  if (!window.ScoringUI) return;
+  var known = localUser && state.knownPlayers.indexOf(localUser) >= 0;
+  window.ScoringUI.configure({
+    getLocalUser: function () { return known ? localUser : ''; },
+    metrics: [
+      { id: 'stars', label: "Total d'étoiles", value: function () { return totalStarsOf(loadRecords(localUser)); } },
+      { id: 'challenge:total', label: 'Challenge total (points)', value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
+    ],
+    compile: compileOnline,
+    restore: restoreOnline,
+    onClose: function () {
+      refreshRanking(); refreshProfileLabel();
+      if (state.screen === 'player') renderPlayerSelect();
+      if (location.hash === '#profil') renderProfile();
+    }
+  });
+  if (known) window.ScoringUI.open(); else window.ScoringUI.openRestore();
+}
+
 window.JEUX = { showTab: showTab };
 refreshRanking();
 refreshProfileLabel();
