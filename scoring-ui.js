@@ -196,8 +196,15 @@
         '<label class="sc-field">Secret <input id="sc-gsecret" maxlength="64" autocomplete="off"></label>' +
         '<div class="sc-note" style="margin-bottom:8px">Tu rejoins avec le pseudo « <b>' + esc(nicknameOf(localUser)) + '</b> »' + (descriptionOf(localUser) ? ' et la description « ' + esc(descriptionOf(localUser)) + ' »' : '') + ' (modifiables avec le crayon de ta carte).</div>' +
         '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform') + newGroupLinkHtml()) +
+      (host.compile ? '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre poste. Une sauvegarde par jour.</p>' +
+        '<button type="button" id="sc-backup0">Sauvegarder mes scores</button>' : '') +
       (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
     bindToggles();
+    on('sc-backup0', async function () {
+      root.Scoring.createUser(localUser, nicknameOf(localUser), descriptionOf(localUser));
+      await render();
+      $('sc-backup').click();
+    });
     on('sc-join', async function () {
       var name = $('sc-gname').value.trim(), secret = $('sc-gsecret').value.trim();
       root.Scoring.createUser(localUser, nicknameOf(localUser), descriptionOf(localUser));
@@ -379,6 +386,22 @@
     else await renderProfile(localUser);
   }
 
+  /* Restauration seule, sans joueur sélectionné (nouveau poste) : formulaire affiché dans `element`. */
+  function mountRestore(element, options) {
+    host = options;
+    ensureStyle();
+    body = element;
+    body.classList.add('sc-body');
+    activeUser = '';
+    body.innerHTML = restoreFormHtml('') + '<div class="sc-status" id="sc-status"></div>';
+    bindToggles();
+    var form = $('sc-restoreform');
+    var toggle = body.querySelector('[data-toggle=sc-restoreform]');
+    if (toggle) toggle.parentNode.remove();
+    form.hidden = false;
+    bindRestore();
+  }
+
   /* Affiche le panneau dans `element`, pour le joueur courant de l'adaptateur. */
   function mount(element, options) {
     host = options;
@@ -530,6 +553,7 @@
   root.ScoringUI = {
     categoryIcon: categoryIcon,
     mount: mount,
+    mountRestore: mountRestore,
     renderRanking: renderRanking
   };
 })(window);

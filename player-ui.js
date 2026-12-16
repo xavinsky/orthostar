@@ -4,6 +4,7 @@
  *   PlayerUI.configure({
  *     games: ['orthostar', 'verbstar'],   // préfixes de stockage des jeux : un joueur est créé dans chacun
  *     primaryClass, ghostClass, inputClass,   // classes des boutons et champs de la page (facultatif)
+ *     restoreHost: function () { adaptateur de ScoringUI (avec restore) : ajoute « Restaurer depuis un autre poste » }, facultatif
  *     helpUrl: 'aide.html',               // page d'aide ouverte par le (i) de « Mes groupes »
  *     onSelect: function (nom) {},        // le joueur sélectionné change (le jeu adopte ce joueur ; peut renvoyer une promesse)
  *     onLogout: function () {},           // facultatif : « Se déconnecter » ; le jeu oublie son joueur et redessine le profil (sinon onChange)
@@ -298,6 +299,11 @@
       actions.appendChild(button('Nouveau joueur', options.primaryClass, function () {
         if (formBox.firstChild) formBox.textContent = ''; else newPlayerForm(formBox);
       }));
+      if (options.restoreHost && root.ScoringUI && root.ScoringUI.mountRestore) {
+        actions.appendChild(button('Restaurer depuis un autre poste', options.ghostClass, function () {
+          if (formBox.firstChild) formBox.textContent = ''; else root.ScoringUI.mountRestore(formBox, options.restoreHost());
+        }));
+      }
       box.appendChild(actions);
     }
     element.appendChild(box);
