@@ -503,14 +503,32 @@ function refreshSetup() {
 }
 
 /* ================= CHALLENGE TOTAL ================= */
+// Type d'une question : catégorie du lexique, règle de grammaire ou temps de conjugaison.
+function typeOf(x) { return x.kind === 'lexique' ? x.q.r : x.kind === 'grammaire' ? x.rule.id : x.tense; }
+// Types d'une rubrique à un niveau. Une catégorie du lexique qui n'a que quelques questions n'est pas un type.
+function challengeTypes(kind, level) {
+  var count = {}, min = kind === 'lexique' ? 20 : 1;
+  QUESTIONS.forEach(function (x) { if (x.kind === kind && x.level === level) count[typeOf(x)] = (count[typeOf(x)] || 0) + 1; });
+  return Object.keys(count).filter(function (t) { return count[t] >= min; });
+}
+// `n` types tirés tour à tour dans un ordre mélangé : chaque type revient autant de fois, à un près.
+function balancedTypes(types, n) {
+  if (!types.length) return new Array(n);
+  var out = [];
+  while (out.length < n) out = out.concat(shuffle(types));
+  return out.slice(0, n);
+}
 // Ordre des questions : séries de 6 questions d'un même niveau, du niveau 1
 // au niveau 4, puis un nouveau tour. Dans une série, les rubriques alternent
-// (2 questions de chacune), dans un ordre mélangé.
+// (2 questions de chacune), dans un ordre mélangé. Dans chaque rubrique et
+// chaque niveau, les types de questions sont répartis de façon homogène.
 function challengePlan() {
   var series = {};
   LEVEL_ORDER.forEach(function (l) {
     var kinds = KIND_ORDER.filter(function (k) { return countsFor([k], l) > 0; }), cells = [];
-    for (var i = 0; i < challengeCells()[l]; i++) kinds.forEach(function (k) { cells.push({ kind: k, level: l }); });
+    var types = {};
+    kinds.forEach(function (k) { types[k] = balancedTypes(challengeTypes(k, l), challengeCells()[l]); });
+    for (var i = 0; i < challengeCells()[l]; i++) kinds.forEach(function (k) { cells.push({ kind: k, level: l, type: types[k][i] }); });
     series[l] = [];
     for (var j = 0; j < cells.length; j += CHALLENGE_SERIES) series[l].push(shuffle(cells.slice(j, j + CHALLENGE_SERIES)));
   });
@@ -650,9 +668,13 @@ function nextConjTense(person) {
   }
   return all[0];
 }
-function pickConj() {
-  var t = nextConjTense(state.conjPerson), seen = state.session.seen;
-  var base = state.pool.filter(function (x) { return x.kind === 'conjugaison' && x.tense === t && CONJ.forms(x.verb, t, state.conjPerson, 'm'); });
+// `forced` : temps imposé par le challenge ; sinon les temps passent à tour de rôle.
+function pickConj(forced) {
+  var t = forced || nextConjTense(state.conjPerson), seen = state.session.seen;
+  function possible() { return state.pool.filter(function (x) { return x.kind === 'conjugaison' && x.tense === t && CONJ.forms(x.verb, t, state.conjPerson, 'm'); }); }
+  var base = possible();
+  // Un temps imposé qui n'existe pas à cette personne (impératif) : on change de personne, pas de temps.
+  for (var shift = 0; forced && !base.length && shift < 6; shift++) { state.conjPerson = (state.conjPerson + 1) % 6; base = possible(); }
   var c = base.filter(function (x) { return !seen[x.id] && x.verb !== state.lastVerb; });
   if (!c.length) c = base.filter(function (x) { return x.verb !== state.lastVerb; });
   if (!c.length) c = base;
@@ -664,20 +686,21 @@ function pickConj() {
 function nextQuestion() {
   var x;
   if (state.mode === 'challenge') {
-    // La case du plan fixe la rubrique et le niveau ; le tirage habituel
+    // La case du plan fixe la rubrique, le niveau et le type ; le tirage habituel
     // choisit la question dans cette case.
     var cell = state.plan[Math.min(state.session.played, state.plan.length - 1)];
     if (state.activeLevels[0] !== cell.level) state.tenseCycle = [];
     state.activeLevels = [cell.level];
-    state.pool = QUESTIONS.filter(function (q) { return q.kind === cell.kind && q.level === cell.level; });
+    state.pool = QUESTIONS.filter(function (q) { return q.kind === cell.kind && q.level === cell.level && (!cell.type || typeOf(q) === cell.type); });
     state.drawReason = 'challenge'; state.drawLevel = cell.level;
-    x = pickFromLevel(cell.level);
+    // En conjugaison, pickConj choisit le verbe pour le temps de la case.
+    x = cell.kind === 'conjugaison' && state.pool.length ? state.pool[0] : pickFromLevel(cell.level);
   } else {
     var p = pickLevel();
     state.drawReason = p.reason; state.drawLevel = p.level;
     x = pickFromLevel(p.level);
   }
-  if (x.kind === 'conjugaison') x = pickConj();
+  if (x.kind === 'conjugaison') x = pickConj(state.mode === 'challenge' ? state.plan[Math.min(state.session.played, state.plan.length - 1)].type : null);
   if (x.kind === 'grammaire') {
     x = { id: x.id, kind: x.kind, level: x.level, rule: x.rule, q: GRAM.make(x.rule) };
     state.lastRule = x.id;
