@@ -191,6 +191,7 @@
     var inner = doc.createElement('div');
     section.append(title, inner);
     element.appendChild(section);
+    host.helpUrl = host.helpUrl || options.helpUrl || 'aide.html';
     if (root.ScoringUI) root.ScoringUI.mount(inner, host);
     else inner.textContent = 'Les scores en ligne ne sont pas disponibles dans cette version.';
   }

@@ -133,16 +133,8 @@
   function mName(m) { return m.name || m.id; }
 
   // ---------- formulaires d'action : cachés, un bouton les affiche dans un cadre ----------
-  var CATEGORY_NAMES = { 1: 'Collégien ou étranger', 2: 'Lycéen ou adulte' };
-  function malusText(category) { return category === 2 ? 'Malus : −1 étoile par exercice' : 'Sans malus'; }
-  function catCardInner(c) { return categoryIcon(c, 40) + '<span><strong>' + CATEGORY_NAMES[c] + '</strong><small>' + malusText(c) + '</small></span>'; }
-  /* Catégorie : carte fixe si le joueur la connaît déjà (elle ne se change pas), sinon deux cartes à choisir. */
-  function categoryFieldHtml(known) {
-    if (!host.category) return '';
-    if (CATEGORY_ICONS[known]) return '<div class="sc-fieldlabel">Je suis</div><div class="sc-cats"><div class="sc-cat on">' + catCardInner(known) + '</div></div>';
-    return '<div class="sc-fieldlabel">Je suis (obligatoire)</div><div class="sc-cats" id="sc-catset">' + [1, 2].map(function (c) {
-      return '<label class="sc-cat pick"><input type="radio" name="sc-cat" value="' + c + '">' + catCardInner(c) + '</label>';
-    }).join('') + '</div>';
+  function newGroupLinkHtml() {
+    return '<p class="sc-note"><a href="' + esc((host.helpUrl || 'aide.html') + '#groupes') + '">Créer un nouveau groupe</a> : un groupe se crée sur demande, voir l\'aide.</p>';
   }
   function formHtml(id, inner) { return '<div class="sc-form" id="' + id + '" hidden>' + inner + '</div>'; }
   function toggleHtml(id, label, quiet) { return '<button type="button"' + (quiet ? ' class="sc-quiet"' : '') + ' data-toggle="' + id + '">' + esc(label) + '</button>'; }
@@ -193,16 +185,13 @@
         '<label class="sc-field">Groupe <input id="sc-gname" maxlength="40"></label>' +
         '<label class="sc-field">Secret <input id="sc-gsecret" maxlength="64" autocomplete="off"></label>' +
         '<div class="sc-note" style="margin-bottom:8px">Tu rejoins avec le pseudo « <b>' + esc(nicknameOf(localUser)) + '</b> »' + (descriptionOf(localUser) ? ' et la description « ' + esc(descriptionOf(localUser)) + ' »' : '') + ' (modifiables avec le crayon de ta carte).</div>' +
-        categoryFieldHtml(categoryOf(localUser)) +
+        newGroupLinkHtml() +
         '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform')) +
       (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
     bindToggles();
     on('sc-join', async function () {
       var name = $('sc-gname').value.trim(), secret = $('sc-gsecret').value.trim();
-      var chosen = body.querySelector('input[name="sc-cat"]:checked'), fixed = CATEGORY_ICONS[categoryOf(localUser)];
-      if (host.category && !chosen && !fixed) { status('Choisis ta catégorie : collégien ou adulte.', 'err'); return; }
       root.Scoring.createUser(localUser, nicknameOf(localUser), descriptionOf(localUser));
-      if (chosen && !fixed) { try { root.localStorage.setItem(CATEGORY_KEY + localUser, chosen.value); } catch (e) { /* stockage indisponible */ } }
       await render();
       showForm($('sc-joinform'));
       $('sc-gname').value = name; $('sc-gsecret').value = secret;
@@ -239,6 +228,7 @@
       '<p>' + toggleHtml('sc-joinform', groups.length ? 'Rejoindre un autre groupe' : 'Rejoindre un groupe') + '</p>' +
       formHtml('sc-joinform',
         '<p><label>Groupe <input id="sc-gname" maxlength="40" size="14"></label> <label>Secret <input id="sc-gsecret" maxlength="64" size="12" autocomplete="off"></label></p>' +
+        newGroupLinkHtml() +
         '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform')) +
 
       '<h3>Partager mon score</h3>';
