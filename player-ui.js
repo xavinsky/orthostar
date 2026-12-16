@@ -85,14 +85,12 @@
     if (options.onChange) options.onChange();
   }
 
-  /* « Modifier » : descend au profil en ligne de la page, où le pseudo et la description se modifient. */
+  /* « Modifier » : affiche le formulaire du profil en ligne de la page, où le pseudo et la description se modifient. */
   function editProfile(name) {
     if (options.onEdit) { options.onEdit(name); return; }
     var section = root.document.getElementById('pu-online');
-    if (!section) return;
-    section.scrollIntoView();
-    var field = section.querySelector('input');
-    if (field) field.focus();
+    if (section) section.scrollIntoView();
+    if (root.ScoringUI) root.ScoringUI.openEditor();
   }
 
   /** Section « profil en ligne et groupes » : le panneau de scores en ligne, affiché dans la page. */
@@ -113,7 +111,7 @@
   function newPlayerForm(box) {
     var doc = root.document;
     var form = doc.createElement('form');
-    form.style.cssText = 'margin:.5rem 0;display:grid;gap:.4rem;max-width:28rem';
+    form.style.cssText = 'margin:.5rem 0;display:grid;gap:.4rem;max-width:28rem;border:1px solid #888;border-radius:8px;padding:8px 12px;background:rgba(127,127,127,.08)';
     form.innerHTML = '<label>Pseudo du joueur <input type="text" maxlength="20" autocomplete="off" placeholder="Mon pseudo" class="' + esc(options.inputClass || '') + '"></label>' +
       '<div><span>Je suis : </span>' + Object.keys(CATEGORIES).map(function (c) {
         return '<label><input type="radio" name="pu-cat" value="' + c + '"> ' + esc(CATEGORIES[c]) + '</label> ';

@@ -53,6 +53,8 @@
 
   var CSS = '' +
     '.sc-body{padding:0 0 6px}' +
+    '.sc-form{border:1px solid #888;border-radius:8px;padding:6px 12px 10px;margin:8px 0;background:rgba(127,127,127,.08)}' +
+    '.sc-form[hidden]{display:none}' +
     '.sc-body h3{margin:14px 0 6px;font-size:.95em;text-transform:uppercase;letter-spacing:.04em;color:var(--sc-accent,#345ab2)}' +
     '.sc-body p,.sc-body li{margin:4px 0;line-height:1.35}' +
     '.sc-body input,.sc-body select{font:inherit;padding:4px 6px;border:1px solid #999;border-radius:6px;max-width:100%;' +
@@ -119,13 +121,39 @@
   // Nom de la métrique envoyée au serveur et jeu de la mesure (`undefined` : le jeu du client).
   function mName(m) { return m.name || m.id; }
 
+  // ---------- formulaires d'action : cachés, un bouton les affiche dans un cadre ----------
+  function formHtml(id, inner) { return '<div class="sc-form" id="' + id + '" hidden>' + inner + '</div>'; }
+  function toggleHtml(id, label, quiet) { return '<button type="button"' + (quiet ? ' class="sc-quiet"' : '') + ' data-toggle="' + id + '">' + esc(label) + '</button>'; }
+  function cancelHtml(id) { return '<button type="button" class="sc-quiet" data-toggle="' + id + '">Annuler</button>'; }
+  function showForm(form) {
+    form.hidden = false;
+    var field = form.querySelector('input:not([type=radio]), select');
+    if (field) field.focus();
+  }
+  function bindToggles() {
+    Array.prototype.forEach.call(body.querySelectorAll('[data-toggle]'), function (b) {
+      b.addEventListener('click', function () {
+        var form = body.querySelector('#' + b.getAttribute('data-toggle'));
+        if (!form) return;
+        if (form.hidden) showForm(form); else form.hidden = true;
+      });
+    });
+  }
+  /* Affiche le formulaire de modification du profil en ligne (ou de création s'il n'existe pas encore). */
+  function openEditor() {
+    var form = body && body.querySelector('#sc-editform, #sc-createform');
+    if (!form) return;
+    showForm(form);
+    form.scrollIntoView();
+  }
+
   // ---------- écrans ----------
   function restoreFormHtml(localUser) {
-    return '<h3>J\'ai déjà un compte</h3>' +
-      '<p class="sc-note">Sur l\'ancien appareil, ouvre « Scores en ligne » et relève l\'identifiant du joueur. Il faut y avoir fait au moins une sauvegarde.</p>' +
+    return '<p>' + toggleHtml('sc-restoreform', 'J\'ai déjà un compte : restaurer') + '</p>' + formHtml('sc-restoreform',
+      '<p class="sc-note">Sur l\'ancien appareil, relève l\'identifiant du joueur dans son profil en ligne. Il faut y avoir fait au moins une sauvegarde.</p>' +
       '<p><label>Identifiant <input id="sc-rid" size="24" autocomplete="off"></label></p>' +
       '<p><label>Pseudo du joueur sur cet appareil <input id="sc-rname" maxlength="40" value="' + esc(localUser) + '"></label></p>' +
-      '<button type="button" id="sc-restore">Restaurer</button>';
+      '<button type="button" id="sc-restore">Restaurer</button> ' + cancelHtml('sc-restoreform'));
   }
 
   function bindRestore() {
@@ -143,16 +171,19 @@
 
   function renderCreate(localUser) {
     body.innerHTML =
-      '<h3>Créer mon profil en ligne</h3>' +
-      '<p>Pour comparer tes scores avec ceux d\'un groupe. Le pseudo et la description sont visibles par les membres des groupes que tu rejoins : <b>pas de nom réel</b>.</p>' +
-      '<p><label>Pseudo <input id="sc-nick" maxlength="20" value="' + esc(suggestedNickname(localUser)) + '"></label> <span class="sc-note">lettres et chiffres, 20 au plus</span></p>' +
-      '<p><label>Description <input id="sc-desc" maxlength="40" size="28"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
-      (host.category ? '<fieldset id="sc-catset" style="border:1px solid #888;border-radius:6px;margin:0 0 8px"><legend>Je suis (obligatoire)</legend>' +
-        '<label><input type="radio" name="sc-cat" value="1"> ' + categoryIcon(1) + 'collégien ou étranger</label> ' +
-        '<label><input type="radio" name="sc-cat" value="2"> ' + categoryIcon(2) + 'lycéen ou adulte</label>' +
-        '<div class="sc-note">Cette catégorie apparaît en icône dans les classements de groupe.</div></fieldset>' : '') +
-      '<button type="button" id="sc-create">Créer mon profil</button>' +
-      restoreFormHtml(localUser) + '<div class="sc-status" id="sc-status"></div>';
+      '<h3>Mon profil en ligne</h3>' +
+      '<p>Pour comparer tes scores avec ceux d\'un groupe, crée ton profil en ligne. Le pseudo et la description sont visibles par les membres des groupes que tu rejoins : <b>pas de nom réel</b>.</p>' +
+      '<p>' + toggleHtml('sc-createform', 'Créer mon profil en ligne') + '</p>' +
+      formHtml('sc-createform',
+        '<p><label>Pseudo <input id="sc-nick" maxlength="20" value="' + esc(suggestedNickname(localUser)) + '"></label> <span class="sc-note">lettres et chiffres, 20 au plus</span></p>' +
+        '<p><label>Description <input id="sc-desc" maxlength="40" size="28"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
+        (host.category ? '<fieldset id="sc-catset" style="border:1px solid #888;border-radius:6px;margin:0 0 8px"><legend>Je suis (obligatoire)</legend>' +
+          '<label><input type="radio" name="sc-cat" value="1"> ' + categoryIcon(1) + 'collégien ou étranger</label> ' +
+          '<label><input type="radio" name="sc-cat" value="2"> ' + categoryIcon(2) + 'lycéen ou adulte</label>' +
+          '<div class="sc-note">Cette catégorie apparaît en icône dans les classements de groupe.</div></fieldset>' : '') +
+        '<button type="button" id="sc-create">Créer mon profil</button> ' + cancelHtml('sc-createform')) +
+      (host.restore ? restoreFormHtml(localUser) : '') + '<div class="sc-status" id="sc-status"></div>';
+    bindToggles();
     on('sc-create', async function () {
       var chosen = body.querySelector('input[name="sc-cat"]:checked');
       if (host.category && !chosen) { status('Choisis ta catégorie : collégien ou adulte.', 'err'); return; }
@@ -180,10 +211,13 @@
   async function renderProfile(localUser) {
     var S = root.Scoring, st = S.state(localUser), groups = S.groups(localUser), names = groups.map(function (g) { return g.group_name; });
     var chosen = lastGroup(names);
-    var html = '<h3>Mon profil</h3>' +
-      '<p><label>Pseudo <input id="sc-nick" maxlength="20" size="20" value="' + esc(st.nickname) + '"></label></p>' +
-      '<p><label>Description <input id="sc-desc" maxlength="40" size="28" value="' + esc(st.description) + '"></label> ' +
-      '<button type="button" id="sc-savedesc" class="sc-quiet">Enregistrer</button></p>' +
+    var html = '<h3>Mon profil en ligne</h3>' +
+      '<p>Pseudo : <b>' + esc(st.nickname) + '</b>' + (st.description ? ' · Description : <b>' + esc(st.description) + '</b>' : '') + '</p>' +
+      '<p>' + toggleHtml('sc-editform', 'Modifier mon pseudo et ma description') + '</p>' +
+      formHtml('sc-editform',
+        '<p><label>Pseudo <input id="sc-nick" maxlength="20" size="20" value="' + esc(st.nickname) + '"></label> <span class="sc-note">lettres et chiffres, 20 au plus</span></p>' +
+        '<p><label>Description <input id="sc-desc" maxlength="40" size="28" value="' + esc(st.description) + '"></label> <span class="sc-note">facultative, 40 au plus</span></p>' +
+        '<button type="button" id="sc-savedesc">Enregistrer</button> ' + cancelHtml('sc-editform')) +
       '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
       '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
       '<p class="sc-warn">Cet identifiant donne accès à ton compte (scores sauvegardés, groupes) : ne le partage pas.</p>' +
@@ -196,33 +230,42 @@
           '<button type="button" class="sc-quiet" data-act="copy">Copier</button>' +
           '<button type="button" class="sc-quiet" data-act="leave">Quitter</button></div>';
       }).join('') + '<p class="sc-note">Le secret permet à un ami de rejoindre le groupe : donne-le à qui tu veux.</p>' : '<p>Aucun groupe pour l\'instant.</p>') +
-      '<p><label>Groupe <input id="sc-gname" maxlength="40" size="14"></label><label>Secret <input id="sc-gsecret" maxlength="64" size="12" autocomplete="off"></label>' +
-      '<button type="button" id="sc-join">Rejoindre</button></p>' +
+      '<p>' + toggleHtml('sc-joinform', groups.length ? 'Rejoindre un autre groupe' : 'Rejoindre un groupe') + '</p>' +
+      formHtml('sc-joinform',
+        '<p><label>Groupe <input id="sc-gname" maxlength="40" size="14"></label> <label>Secret <input id="sc-gsecret" maxlength="64" size="12" autocomplete="off"></label></p>' +
+        '<button type="button" id="sc-join">Rejoindre</button> ' + cancelHtml('sc-joinform')) +
 
       '<h3>Partager mon score</h3>';
     if (!groups.length) {
       html += '<p>Rejoins d\'abord un groupe.</p>';
     } else {
-      html += '<p><label>Groupe <select id="sc-sgroup">' + groupOptions(names, chosen) + '</select></label>' +
-        '<label>Score <select id="sc-smetric">' + metricOptions() + '</select></label></p>' +
-        '<p id="sc-sinfo"></p><button type="button" id="sc-share">Partager ce score</button>' +
-        (host.metrics.length > 1 ? ' <button type="button" id="sc-shareall">Partager tous mes scores</button>' : '') +
-        '<p class="sc-note">3 envois par jour au plus, pour chaque groupe et chaque type de score. Rien n\'est envoyé sans ton clic.</p>' +
+      html += '<p>' + toggleHtml('sc-shareform', 'Partager mes scores') + '</p>' +
+        formHtml('sc-shareform',
+          '<p><label>Groupe <select id="sc-sgroup">' + groupOptions(names, chosen) + '</select></label> ' +
+          '<label>Score <select id="sc-smetric">' + metricOptions() + '</select></label></p>' +
+          '<p id="sc-sinfo"></p><button type="button" id="sc-share">Partager ce score</button>' +
+          (host.metrics.length > 1 ? ' <button type="button" id="sc-shareall">Partager tous mes scores</button>' : '') + ' ' + cancelHtml('sc-shareform') +
+          '<p class="sc-note">3 envois par jour au plus, pour chaque groupe et chaque type de score. Rien n\'est envoyé sans ton clic.</p>') +
         '<h3>Classement</h3>' +
-        '<p><label>Groupe <select id="sc-lgroup">' + groupOptions(names, chosen) + '</select></label>' +
-        '<label>Score <select id="sc-lmetric">' + metricOptions() + '</select></label>' +
-        '<button type="button" id="sc-board">Afficher</button></p><div id="sc-boardout"></div>';
+        '<p>' + toggleHtml('sc-boardform', 'Voir un classement') + '</p>' +
+        formHtml('sc-boardform',
+          '<p><label>Groupe <select id="sc-lgroup">' + groupOptions(names, chosen) + '</select></label> ' +
+          '<label>Score <select id="sc-lmetric">' + metricOptions() + '</select></label></p>' +
+          '<button type="button" id="sc-board">Afficher</button> ' + cancelHtml('sc-boardform')) +
+        '<div id="sc-boardout"></div>';
     }
     if (host.compile) {
       html += '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre appareil. Une sauvegarde par jour.</p>' +
         '<button type="button" id="sc-backup">Sauvegarder mes scores</button>';
     }
     html += '<div id="sc-conflict"></div><div class="sc-status" id="sc-status"></div>' +
-      (host.restore ? '<details><summary>Restaurer un autre joueur</summary>' + restoreFormHtml('') + '</details>' : '');
+      (host.restore ? restoreFormHtml('') : '');
     body.innerHTML = html;
+    bindToggles();
 
     on('sc-savedesc', async function () {
       S.updateProfile(localUser, { nickname: $('sc-nick').value.trim(), description: $('sc-desc').value.trim() });
+      await render();
       status('Pseudo et description enregistrés : ils changent dans les groupes au prochain partage de score.', 'ok');
     });
     var pidShown = false;
@@ -494,6 +537,7 @@
   root.ScoringUI = {
     categoryIcon: categoryIcon,
     mount: mount,
+    openEditor: openEditor,
     renderRanking: renderRanking
   };
 })(window);
