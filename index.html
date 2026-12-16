@@ -11,8 +11,8 @@
   <a class="brand" href="index.html">OrthoStar</a>
   <ul>
     <li><a class="item tab-link" href="#jeu" data-tab="jeu">Jouer</a></li>
-    <li class="has-sub"><a class="item tab-link" href="#profil" data-tab="profil">Profil</a>
-      <ul class="sub ranking-only"><li><a class="item tab-link" href="#classement" data-tab="classement">Classement</a></li></ul></li>
+    <li><a class="item tab-link" href="#profil" data-tab="profil">Profil</a></li>
+    <li><a class="item tab-link" href="#classement" data-tab="classement">Classement</a></li>
     <li><a class="item tab-link" href="#regles" data-tab="regles">Règles du jeu</a></li>
     <li><a class="item" href="../edustar/index.html">EduStar</a></li>
   </ul>
@@ -25,12 +25,10 @@
   </section>
 
   <section class="card tab-panel" id="profil">
-    <div class="subtabs ranking-only"><a class="subtab on" href="#profil">Mon profil</a><a class="subtab" href="#classement">Classement</a></div>
     <div id="profileApp"></div>
   </section>
 
   <section class="card tab-panel" id="classement">
-    <div class="subtabs ranking-only"><a class="subtab" href="#profil">Mon profil</a><a class="subtab on" href="#classement">Classement</a></div>
     <div id="leaderboardApp"></div>
   </section>
 
@@ -56,7 +54,7 @@
     <ul>
       <li>Une <strong>victoire</strong> rapporte les étoiles du niveau de risque choisi, sur la <strong>ligne de score</strong> de la sélection jouée (rubrique + niveaux de difficulté). Chaque ligne garde son meilleur résultat.</li>
       <li>Au moment de jouer, le jeu propose le niveau d'étoiles juste au-dessus du meilleur résultat obtenu sur la sélection.</li>
-      <li>Le <strong>classement</strong> range les joueurs de cet ordinateur selon leur total d'étoiles, toutes lignes de score confondues.</li>
+      <li>Le <strong>classement</strong> affiche d'abord celui de chaque groupe rejoint, puis le classement des joueurs de cet ordinateur, selon leur total d'étoiles, toutes lignes de score confondues.</li>
     </ul>
     <h3>Comment gagner de nouvelles étoiles</h3>
     <p>Chaque choix de <strong>rubrique</strong> et de <strong>niveaux de difficulté</strong> ouvre sa propre ligne de score, avec ses propres étoiles :</p>
@@ -134,7 +132,7 @@
     document.querySelectorAll('.tab-panel').forEach(function (p) { p.hidden = p.id !== tab; });
     document.querySelectorAll('.tab-link').forEach(function (a) {
       var t = a.getAttribute('data-tab');
-      a.classList.toggle('on', t === tab || (t === 'profil' && tab === 'classement'));
+      a.classList.toggle('on', t === tab);
     });
     if (window.JEUX) window.JEUX.showTab(tab);
     window.scrollTo(0, 0);

@@ -256,7 +256,7 @@ function renderPlayerSelect() {
     '<div class="actions"><button class="btn primary" id="continueBtn" type="button">Continuer</button>' +
     '<button class="btn ghost" id="profileLink" type="button">Voir mon profil</button>' +
     '<button class="btn ghost" id="onlineLink" type="button">Scores en ligne</button>' +
-    '<button class="btn ghost ranking-only" id="leaderboardLink" type="button">Voir le classement</button></div>';
+    '<button class="btn ghost" id="leaderboardLink" type="button">Voir le classement</button></div>';
 
   var input = $('nameInput');
   function showCategory() {
@@ -286,7 +286,6 @@ function renderPlayerSelect() {
     saveCategory(name, state.category);
     state.records = loadRecords(name);
     saveRecords(name, state.records);
-    refreshRanking();
     refreshProfileLabel();
     next();
   }
@@ -905,18 +904,12 @@ function renderResults(mode) {
 // Profil et classement ont leur propre onglet : ils s'affichent à côté de
 // l'écran de jeu sans le remplacer, une partie en cours reste intacte.
 function goTab(tab) { if (location.hash !== '#' + tab) location.hash = '#' + tab; else showTab(tab); }
-// Un classement n'a de sens qu'à partir de deux joueurs : en dessous, le menu,
-// les sous-onglets et les boutons qui y mènent sont masqués.
-function rankingOn() { return loadLeaderboard().length >= 2; }
-function refreshRanking() { document.body.classList.toggle('no-ranking', !rankingOn()); }
 // Le menu affiche le joueur en cours : « Profil Xavier ».
 function refreshProfileLabel() {
   var a = document.querySelector('.nav [data-tab="profil"]');
   if (a) a.textContent = hasPlayer() ? 'Profil ' + state.player.trim() : 'Profil';
 }
 function showTab(tab) {
-  refreshRanking();
-  if (tab === 'classement' && !rankingOn()) { location.replace('#profil'); return; }
   if (tab === 'profil') renderProfile();
   else if (tab === 'classement') renderLeaderboard();
 }
@@ -947,11 +940,13 @@ function renderProfile() {
     }).join('') + '</div>' : '<p class="muted">Aucune partie terminée pour l\'instant. Joue une partie pour remplir ton profil !</p>') +
     '<div class="reset-block">' +
     '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>' +
+    (window.ScoringUI ? window.ScoringUI.groupsBlockHtml(state.player.trim(), { primaryClass: 'btn primary', ghostClass: 'btn ghost' }) : '') +
     '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button>' +
-    '<button class="btn ghost" id="onlineProfileBtn" type="button">Scores en ligne</button>' +
     '<button class="btn ghost" id="playerBtn" type="button">Changer de joueur</button></div>';
 
-  $('onlineProfileBtn').addEventListener('click', function () { openOnlineScores(state.player.trim()); });
+  Array.prototype.forEach.call(document.querySelectorAll('#profileApp [data-sc-open]'), function (b) {
+    b.addEventListener('click', function () { openOnlineScores(state.player.trim()); });
+  });
   Array.prototype.forEach.call(document.querySelectorAll('.trash'), function (b) {
     b.addEventListener('click', function () { delete state.records[b.getAttribute('data-del')]; saveRecords(state.player, state.records); renderProfile(); });
   });
@@ -970,28 +965,24 @@ function renderProfile() {
 
 /* ================= CLASSEMENT ================= */
 function renderLeaderboard() {
-  var list = loadLeaderboard();
-  $('leaderboardApp').innerHTML =
-    '<div class="result-hero"><div class="status stop">Classement</div><div class="big">★ Étoiles</div>' +
-    '<div class="muted">' + plural(list.length, 'joueur') + ' classé' + (list.length > 1 ? 's' : '') + ' sur ce navigateur</div></div>' +
-    (list.length ? '<div class="profile-list">' + list.map(function (e, i) {
-      var me = e.name === state.player.trim();
-      return '<div class="profile-row' + (me ? ' me' : '') + '"><div class="lb-name"><span class="lb-rank">' + (i + 1) + '</span>' + esc(e.name) +
-        (CATEGORIES[e.category] ? ' <span class="muted">· ' + CATEGORIES[e.category].name + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</div>' +
-        '<div class="star-glyphs has">★ ' + (e.totalStars || 0) + '</div><span></span></div>';
-    }).join('') + '</div>' : '<p class="muted">Personne au classement pour l\'instant. Termine une partie pour y apparaître !</p>') +
-    challengeRankingHtml(list);
-}
-// Classement du challenge total : meilleur score de chaque joueur.
-function challengeRankingHtml(list) {
-  var ch = list.filter(function (e) { return e.challenge > 0; }).sort(function (a, b) { return b.challenge - a.challenge; });
-  if (!ch.length) return '';
-  return '<h3>🏆 Challenge total</h3><div class="profile-list">' + ch.map(function (e, i) {
-    var me = e.name === state.player.trim();
-    return '<div class="profile-row' + (me ? ' me' : '') + '"><div class="lb-name"><span class="lb-rank">' + (i + 1) + '</span>' + esc(e.name) +
-      (CATEGORIES[e.category] ? ' <span class="muted">· ' + CATEGORIES[e.category].name + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</div>' +
-      '<div class="star-glyphs has">' + e.challenge + ' pts</div><span></span></div>';
-  }).join('') + '</div>';
+  var list = loadLeaderboard(), me = state.player.trim();
+  var stars = list.map(function (e) {
+    return { name: e.name, note: CATEGORIES[e.category] ? '· ' + CATEGORIES[e.category].name : '', value: e.totalStars || 0, me: e.name === me };
+  });
+  var challenge = list.filter(function (e) { return e.challenge > 0; }).sort(function (a, b) { return b.challenge - a.challenge; }).map(function (e) {
+    return { name: e.name, note: CATEGORIES[e.category] ? '· ' + CATEGORIES[e.category].name : '', value: e.challenge, me: e.name === me };
+  });
+  var box = $('leaderboardApp');
+  box.innerHTML = '<h2>Classement</h2><div id="rankingBox"></div>';
+  if (window.ScoringUI) {
+    var options = onlineHost(me);
+    options.local = [{ metric: 'stars', rows: stars }, { metric: 'challenge:total', rows: challenge }];
+    window.ScoringUI.renderRanking($('rankingBox'), options);
+  } else {
+    $('rankingBox').innerHTML = stars.length ? '<div class="profile-list">' + stars.map(function (r, i) {
+      return '<div class="profile-row' + (r.me ? ' me' : '') + '"><div class="lb-name"><span class="lb-rank">' + (i + 1) + '</span>' + esc(r.name) + '</div><div class="star-glyphs has">★ ' + r.value + '</div><span></span></div>';
+    }).join('') + '</div>' : '<p class="muted">Personne au classement pour l\'instant.</p>';
+  }
 }
 
 /* ================= CLAVIER ================= */
@@ -1050,27 +1041,31 @@ function restoreOnline(localUser, data) {
   if (state.knownPlayers.indexOf(localUser) < 0) { state.knownPlayers.push(localUser); saveKnownPlayers(state.knownPlayers); }
   state.player = localUser; state.category = category; state.records = records;
 }
-function openOnlineScores(localUser) {
-  if (!window.ScoringUI) return;
+function onlineHost(localUser) {
   var known = localUser && state.knownPlayers.indexOf(localUser) >= 0;
-  window.ScoringUI.configure({
+  return {
     getLocalUser: function () { return known ? localUser : ''; },
     metrics: [
-      { id: 'stars', label: "Total d'étoiles", value: function () { return totalStarsOf(loadRecords(localUser)); } },
-      { id: 'challenge:total', label: 'Challenge total (points)', value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
+      { id: 'stars', label: "Total d'étoiles", format: function (v) { return '★ ' + v; }, value: function () { return totalStarsOf(loadRecords(localUser)); } },
+      { id: 'challenge:total', label: 'Challenge total', format: function (v) { return v + ' pts'; }, value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
     ],
     compile: compileOnline,
     restore: restoreOnline,
     onClose: function () {
-      refreshRanking(); refreshProfileLabel();
+      refreshProfileLabel();
       if (state.screen === 'player') renderPlayerSelect();
       if (location.hash === '#profil') renderProfile();
-    }
-  });
-  if (known) window.ScoringUI.open(); else window.ScoringUI.openRestore();
+      if (location.hash === '#classement') renderLeaderboard();
+    },
+    buttonClass: 'btn primary'
+  };
+}
+function openOnlineScores(localUser) {
+  if (!window.ScoringUI) return;
+  window.ScoringUI.configure(onlineHost(localUser));
+  if (onlineHost(localUser).getLocalUser()) window.ScoringUI.open(); else window.ScoringUI.openRestore();
 }
 
 window.JEUX = { showTab: showTab };
-refreshRanking();
 refreshProfileLabel();
 })();

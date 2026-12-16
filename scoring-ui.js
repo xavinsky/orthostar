@@ -9,6 +9,12 @@
  *     onClose: function () { facultatif : rafraîchit l'écran du jeu à la fermeture du panneau }
  *   });
  *   ScoringUI.open();          // panneau du joueur courant
+ *   ScoringUI.groupsBlockHtml(localUser, { primaryClass, ghostClass });  // partie « Groupes » du profil (boutons data-sc-open)
+ *   ScoringUI.renderRanking(element, {  // classement commun aux jeux, dans la page du jeu (même options que configure, plus :)
+ *     local: [{ metric: 'stars', rows: [{ name, note, value, me }] }],  // classement local, trié, par mesure
+ *     buttonClass: 'btn primary'   // classes du bouton de partage
+ *   });
+ *   Chaque mesure peut avoir format: function (valeur) { return texte }.
  *   ScoringUI.openRestore();   // panneau limité à « J'ai déjà un compte »
  *
  * Si le client de scoring est absent, le panneau l'indique et rien d'autre ne change dans le jeu.
@@ -285,6 +291,7 @@
         try { root.localStorage.setItem(LAST_GROUP, g); } catch (e) { /* stockage indisponible */ }
         var result = await S.submit(localUser, g, metric.id, await metric.value());
         if (result.code === 1) { askDescription(localUser, result.proposed_description, share); return; }
+        rememberPublished(localUser, g, metric.id, Number(await metric.value()) || 0);
         status('Score partagé dans « ' + g + ' ».', 'ok');
         refreshInfo();
       }
@@ -331,8 +338,119 @@
     render().catch(function (error) { body.innerHTML = '<p>' + esc(message(error)) + '</p>'; });
   }
 
+  // ---------- classement dans la page du jeu ----------
+  function publishedKey(localUser, group, metric) { return 'scoring:published:' + localUser + ':' + group + ':' + metric; }
+  function publishedValue(localUser, group, metric) {
+    try { var v = parseInt(root.localStorage.getItem(publishedKey(localUser, group, metric)), 10); return isNaN(v) ? null : v; }
+    catch (e) { return null; }
+  }
+  function rememberPublished(localUser, group, metric, value) {
+    var before = publishedValue(localUser, group, metric);
+    if (before !== null && before >= value) return;
+    try { root.localStorage.setItem(publishedKey(localUser, group, metric), String(value)); } catch (e) { /* stockage indisponible */ }
+  }
+  function fmt(metric, value) { return metric.format ? metric.format(value) : String(value); }
+  function rowHtml(rank, name, note, valueText, me) {
+    return '<div class="profile-row' + (me ? ' me lb-me' : '') + '"><div class="lb-name"><span class="lb-rank">' + esc(rank) + '</span>' + esc(name) +
+      (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + (me ? ' <span class="muted">(toi)</span>' : '') + '</div>' +
+      '<div class="star-glyphs has">' + esc(valueText) + '</div><span></span></div>';
+  }
+
+  async function groupSection(S, localUser, st, group, metric, total, buttonClass) {
+    var title = '<h4>' + esc(metric.label) + '</h4>', rows;
+    try { rows = await S.leaderboard(localUser, group, metric.id); }
+    catch (e) { return title + '<p class="muted">Classement indisponible : ' + esc(message(e)) + '</p>'; }
+    var mine = rows.filter(function (r) { return r.nickname === st.nickname && (r.description || '') === (st.description || ''); })[0];
+    if (mine) rememberPublished(localUser, group, metric.id, mine.value);
+    var published = publishedValue(localUser, group, metric.id), left = S.remaining(localUser, group, metric.id);
+    var canShare = total > 0 && (published === null || total > published);
+    return title + (rows.length
+      ? '<div class="profile-list">' + rows.map(function (r) {
+        return rowHtml(r.rank, r.nickname, r.description, fmt(metric, r.value), r === mine);
+      }).join('') + '</div>'
+      : '<p class="muted">Personne n\'a encore partagé de score ici.</p>') +
+      (canShare
+        ? '<p><button type="button" class="' + esc(buttonClass) + '" data-sc-share="' + esc(group) + '|' + esc(metric.id) + '"' + (left > 0 ? '' : ' disabled') + '>Partager mon nouveau score (' +
+          esc(fmt(metric, total)) + ')</button></p><p class="muted" data-sc-msg="' + esc(group) + '|' + esc(metric.id) + '">' +
+          (left > 0 ? 'Il te reste ' + left + ' envoi' + (left > 1 ? 's' : '') + ' aujourd\'hui.' : "Limite d'envois atteinte aujourd'hui : reviens demain.") + '</p>'
+        : (published !== null ? '<p class="muted">Ton score publié (' + esc(fmt(metric, published)) + ') est à jour.</p>' : ''));
+  }
+
+  async function renderRanking(element, options) {
+    host = options;
+    var S = root.Scoring, localUser = (options.getLocalUser && options.getLocalUser()) || '';
+    var buttonClass = options.buttonClass || 'btn primary', html = '';
+    element.innerHTML = '<p class="muted">Chargement du classement…</p>';
+    if (S && localUser) {
+      try {
+        await S.ready();
+        var st = S.state(localUser);
+        if (st.exists && st.groups.length) {
+          var totals = {};
+          for (var i = 0; i < options.metrics.length; i++) totals[options.metrics[i].id] = Number(await options.metrics[i].value()) || 0;
+          for (var g = 0; g < st.groups.length; g++) {
+            html += '<h3>Groupe « ' + esc(st.groups[g]) + ' »</h3>';
+            for (var m = 0; m < options.metrics.length; m++) {
+              html += await groupSection(S, localUser, st, st.groups[g], options.metrics[m], totals[options.metrics[m].id], buttonClass);
+            }
+          }
+        }
+      } catch (e) { html = '<p class="muted">Classement des groupes indisponible : ' + esc(message(e)) + '</p>'; }
+    }
+    var local = options.local || [];
+    html += '<h3>Classement local</h3>';
+    html += local.some(function (l) { return l.rows.length; })
+      ? local.map(function (l) {
+        var metric = options.metrics.filter(function (x) { return x.id === l.metric; })[0] || { label: l.metric };
+        return '<h4>' + esc(metric.label) + '</h4>' + (l.rows.length
+          ? '<div class="profile-list">' + l.rows.map(function (r, i) { return rowHtml(i + 1, r.name, r.note, fmt(metric, r.value), r.me); }).join('') + '</div>'
+          : '<p class="muted">Personne pour l\'instant.</p>');
+      }).join('')
+      : '<p class="muted">Personne au classement pour l\'instant. Termine une partie pour y apparaître !</p>';
+    element.innerHTML = html;
+    Array.prototype.forEach.call(element.querySelectorAll('[data-sc-share]'), function (button) {
+      button.addEventListener('click', async function () {
+        var parts = button.getAttribute('data-sc-share').split('|'), group = parts[0], metricId = parts[1];
+        var metric = options.metrics.filter(function (x) { return x.id === metricId; })[0];
+        var message_ = element.querySelector('[data-sc-msg="' + group + '|' + metricId + '"]');
+        button.disabled = true;
+        try {
+          var value = Number(await metric.value()) || 0;
+          var result = await S.submit(localUser, group, metricId, value);
+          if (result.code === 1) { show(false); return; }
+          rememberPublished(localUser, group, metricId, value);
+          renderRanking(element, options);
+        } catch (e) {
+          button.disabled = false;
+          if (message_) message_.textContent = message(e);
+        }
+      });
+    });
+  }
+
+  /* Partie « Groupes » du profil du jeu : groupes rejoints et boutons (attribut data-sc-open) qui ouvrent le panneau.
+   * options : { primaryClass, ghostClass }. Le jeu branche les boutons data-sc-open sur son ouverture du panneau. */
+  function groupsBlockHtml(localUser, options) {
+    var S = root.Scoring, names = [], hasAccount = false;
+    try {
+      if (S && S.state(localUser).exists) { hasAccount = true; names = S.state(localUser).groups; }
+    } catch (e) { /* pas de profil en ligne */ }
+    var primary = esc(options.primaryClass), ghost = esc(options.ghostClass);
+    return '<div class="reset-block"><h3>Groupes</h3>' +
+      (names.length
+        ? '<p>Groupes rejoints : <b>' + names.map(esc).join(', ') + '</b></p>' +
+          '<div class="actions"><button type="button" class="' + primary + '" data-sc-open>Partager mes scores avec le groupe</button>' +
+          '<button type="button" class="' + ghost + '" data-sc-open>Rejoindre un autre groupe</button></div>'
+        : '<p class="muted">Rejoins un groupe (avec son nom et son code) pour comparer tes scores avec les autres membres.</p>' +
+          '<div class="actions"><button type="button" class="' + primary + '" data-sc-open>' +
+          (hasAccount ? 'Rejoindre un groupe' : 'Créer mon profil en ligne et rejoindre un groupe') + '</button></div>') +
+      '<div class="actions"><button type="button" class="' + ghost + '" data-sc-open>Scores en ligne : sauvegarde et restauration</button></div></div>';
+  }
+
   root.ScoringUI = {
     configure: function (options) { host = options; },
+    groupsBlockHtml: groupsBlockHtml,
+    renderRanking: renderRanking,
     open: function () { show(false); },
     openRestore: function () { show(true); }
   };
