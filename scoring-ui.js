@@ -424,9 +424,9 @@
     try { stored = parseInt(root.localStorage.getItem(CATEGORY_KEY + localUser), 10); } catch (e) { /* stockage indisponible */ }
     return CATEGORY_ICONS[stored] ? stored : (host.category && host.category());
   }
-  function categoryIcon(category) {
+  function categoryIcon(category, size) {
     var icon = CATEGORY_ICONS[category];
-    return icon ? '<img src="' + icon.src + '" alt="' + esc(icon.title) + '" title="' + esc(icon.title) + '" width="22" height="22" ' +
+    return icon ? '<img src="' + icon.src + '" alt="' + esc(icon.title) + '" title="' + esc(icon.title) + '" width="' + (size || 22) + '" height="' + (size || 22) + '" ' +
       'style="vertical-align:middle;margin-right:4px"> ' : '';
   }
   function rowKey(nickname, description) { return nickname + '\n' + (description || ''); }

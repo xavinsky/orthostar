@@ -19,7 +19,40 @@
   'use strict';
   var SELECTED_KEY = 'edustar:selected';
   var CATEGORIES = { 1: 'collégien ou étranger', 2: 'lycéen ou adulte' };
+  var HANDICAP = { 1: 0, 2: 1 }; // étoiles retirées à chaque exercice (lycéen ou adulte : 1)
   var options = { games: [] };
+
+  // Style propre au bloc : cartes de choix, champs et formulaire encadré ; reprend les couleurs de la page quand elle les définit.
+  var CSS = '.pu-block{--pu-accent:var(--h1,var(--accent,#345ab2));--pu-line:var(--border,var(--line,#c9d3ea));--pu-surface:var(--surface,#fff);--pu-soft:var(--h1-soft,#e3eaf8)}' +
+    '.pu-form{margin:.6rem 0;padding:12px 14px;max-width:34rem;display:grid;gap:.7rem;border:1px solid var(--pu-line);border-radius:10px;background:var(--pu-surface);box-shadow:0 3px 10px rgba(30,50,100,.15)}' +
+    '.pu-form label.pu-field{display:grid;gap:3px;font-weight:700}' +
+    '.pu-form input[type=text]{font:inherit;font-weight:400;padding:7px 10px;border:1px solid var(--pu-line);border-radius:6px;max-width:100%;background:var(--pu-surface);color:inherit}' +
+    '.pu-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}' +
+    '.pu-cat{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid var(--pu-line);border-radius:10px;cursor:pointer;background:var(--pu-surface);transition:transform .12s}' +
+    '.pu-cat:hover{transform:translateY(-1px);filter:brightness(.97)}' +
+    '.pu-cat input{position:absolute;opacity:0;pointer-events:none}' +
+    '.pu-cat.on,.pu-cat:has(input:checked){border-color:var(--pu-accent);background:var(--pu-soft)}' +
+    '.pu-cat img{flex:none;margin:0}' +
+    '.pu-cat strong{display:block}' +
+    '.pu-cat span.pu-malus{display:block;font-size:.9em;opacity:.8}' +
+    '.pu-cat.on strong,.pu-cat:has(input:checked) strong{color:var(--pu-accent)}' +
+    '.pu-cats.invalid .pu-cat{border-color:#d4561d}' +
+    '.pu-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:.3rem 0}' +
+    '.pu-player{font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px;border:2px solid var(--pu-line);border-radius:10px;background:var(--pu-surface);color:inherit}' +
+    '.pu-player:hover{border-color:var(--pu-accent);transform:translateY(-1px)}' +
+    '.pu-player img{flex:none;margin:0}' +
+    '.pu-player strong{display:block}.pu-player small{display:block;opacity:.75}' +
+    '.pu-msg{margin:0;color:#b3261e;font-weight:600}';
+  var styled = false;
+  function ensureStyle() {
+    if (styled || !root.document) return;
+    styled = true;
+    var style = root.document.createElement('style');
+    style.textContent = CSS;
+    root.document.head.appendChild(style);
+  }
+  function icon(category, size) { return root.ScoringUI && root.ScoringUI.categoryIcon ? root.ScoringUI.categoryIcon(category, size) : ''; }
+  function malus(category) { return HANDICAP[category] ? 'Malus : −' + HANDICAP[category] + ' étoile par exercice' : 'Sans malus'; }
 
   function esc(value) {
     return String(value).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
@@ -117,19 +150,25 @@
   function newPlayerForm(box) {
     var doc = root.document;
     var form = doc.createElement('form');
-    form.style.cssText = 'margin:.5rem 0;display:grid;gap:.4rem;max-width:28rem;border:1px solid #888;border-radius:8px;padding:8px 12px;background:rgba(127,127,127,.08)';
-    var icon = root.ScoringUI && root.ScoringUI.categoryIcon;
-    form.innerHTML = '<label>Pseudo du joueur <input type="text" name="pu-nick" maxlength="20" autocomplete="off" placeholder="Mon pseudo" class="' + esc(options.inputClass || '') + '"></label>' +
-      '<label>Description <input type="text" name="pu-desc" maxlength="40" autocomplete="off" placeholder="Facultative, visible dans les groupes" class="' + esc(options.inputClass || '') + '"></label>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:.2rem .8rem;align-items:center"><span>Je suis (obligatoire) :</span>' + Object.keys(CATEGORIES).map(function (c) {
-        return '<label style="display:inline-flex;align-items:center;gap:.25rem"><input type="radio" name="pu-cat" value="' + c + '"> ' + (icon ? icon(Number(c)) : '') + esc(CATEGORIES[c]) + '</label>';
-      }).join('') + '</div>' +
-      '<div><button type="submit" class="' + esc(options.primaryClass || '') + '">Créer le joueur</button></div><p style="margin:0;color:#b3261e;font-weight:600"></p>';
+    form.className = 'pu-form';
+    form.innerHTML = '<label class="pu-field">Pseudo du joueur <input type="text" name="pu-nick" maxlength="20" autocomplete="off" placeholder="Mon pseudo"></label>' +
+      '<label class="pu-field">Description <input type="text" name="pu-desc" maxlength="40" autocomplete="off" placeholder="Facultative, visible dans les groupes"></label>' +
+      '<div><div style="font-weight:700;margin-bottom:4px">Je suis (obligatoire)</div><div class="pu-cats">' + Object.keys(CATEGORIES).map(function (c) {
+        var label = CATEGORIES[c].charAt(0).toUpperCase() + CATEGORIES[c].slice(1);
+        return '<label class="pu-cat"><input type="radio" name="pu-cat" value="' + c + '">' + icon(Number(c), 40) +
+          '<span><strong>' + esc(label) + '</strong><span class="pu-malus">' + esc(malus(Number(c))) + '</span></span></label>';
+      }).join('') + '</div></div>' +
+      '<div><button type="submit" class="' + esc(options.primaryClass || '') + '">Créer le joueur</button></div><p class="pu-msg"></p>';
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="pu-cat"]'), function (r) {
+      r.addEventListener('change', function () {
+        Array.prototype.forEach.call(form.querySelectorAll('.pu-cat'), function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
+      });
+    });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var chosen = form.querySelector('input[name="pu-cat"]:checked');
       try { create(form.elements['pu-nick'].value.trim(), chosen ? Number(chosen.value) : 0, form.elements['pu-desc'].value.trim()); }
-      catch (error) { form.querySelector('p').textContent = error.message; return; }
+      catch (error) { form.querySelector('.pu-msg').textContent = error.message; return; }
       pick(selected());
     });
     box.appendChild(form);
@@ -138,6 +177,7 @@
 
   /** Bloc « Joueur » : joueur sélectionné (avec modification), choix d'un autre joueur, nouveau joueur. */
   function render(element, opts) {
+    ensureStyle();
     var doc = root.document, locked = !!(opts && opts.locked), current = selected(), all = players();
     element.textContent = '';
     var box = doc.createElement('section');
@@ -170,10 +210,14 @@
         label.textContent = current ? 'Changer de joueur' : 'Joueurs de ce navigateur';
         box.appendChild(label);
         var row = doc.createElement('div');
-        row.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0';
+        row.className = 'pu-players';
         all.forEach(function (name) {
           if (name === current) return;
-          row.appendChild(button(name, options.ghostClass, function () { pick(name); }));
+          var card = button('', 'pu-player', function () { pick(name); });
+          var cat = categoryOf(name);
+          card.innerHTML = icon(cat, 34) +
+            '<span><strong>' + esc(name) + '</strong><small>' + (cat ? esc(CATEGORIES[cat]) : '') + '</small></span>';
+          row.appendChild(card);
         });
         box.appendChild(row);
       }
