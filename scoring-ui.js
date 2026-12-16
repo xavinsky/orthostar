@@ -92,17 +92,26 @@
     document.head.appendChild(style);
   }
 
+  // Formulaire dont le bouton est en cours d'action : les messages (erreurs comprises) s'affichent dans ce formulaire.
+  var activeForm = null;
+  function formStatus(form) {
+    var el = form.querySelector('.sc-formstatus');
+    if (!el) { el = root.document.createElement('div'); el.className = 'sc-status sc-formstatus'; form.appendChild(el); }
+    return el;
+  }
   function status(text, kind) {
-    var el = $('sc-status');
+    var el = activeForm && activeForm.isConnected ? formStatus(activeForm) : $('sc-status');
     if (!el) return;
     el.textContent = text || '';
-    el.className = 'sc-status' + (kind ? ' sc-' + kind : '');
+    el.className = 'sc-status' + (el.classList.contains('sc-formstatus') ? ' sc-formstatus' : '') + (kind ? ' sc-' + kind : '');
   }
   function guard(button, fn) {
     return async function () {
       button.disabled = true;
+      activeForm = button.closest('.sc-form');
       status('…');
       try { await fn(); } catch (error) { status(message(error), 'err'); }
+      activeForm = null;
       if (button.isConnected) button.disabled = false;
     };
   }
