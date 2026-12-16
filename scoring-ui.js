@@ -284,7 +284,14 @@
             if (b.getAttribute('data-confirm') !== '1') {
               b.setAttribute('data-confirm', '1');
               b.textContent = 'Confirmer : quitter';
-              status('Quitter le groupe « ' + name + ' » sur cet appareil ? Tes scores déjà publiés y restent. Clique encore pour confirmer.', 'err');
+              var note = row.querySelector('.sc-confirm');
+              if (!note) {
+                note = root.document.createElement('div');
+                note.className = 'sc-confirm sc-warn';
+                note.style.flex = '1 0 100%';
+                row.appendChild(note);
+              }
+              note.textContent = 'Quitter le groupe « ' + name + ' » sur cet appareil ? Tes scores déjà publiés y restent. Clique encore pour confirmer.';
             } else {
               S.leave(localUser, name);
               await render();
