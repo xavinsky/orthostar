@@ -165,12 +165,12 @@ On ne change pas de joueur depuis l'onglet Jouer : c'est le bouton « Changer de
   - un niveau seul est toujours ouvert ;
   - « Tous les niveaux » s'ouvre quand les quatre niveaux ont chacun au moins une étoile ;
   - chaque ligne ouverte qui n'a pas le maximum d'étoiles est proposée avec une étoile de plus que son meilleur résultat.
-- Si la rubrique tirée n'a plus d'étape, une autre est tirée. Si plus aucune ligne n'en a, l'encadré félicite le joueur et l'invite à choisir dans les réglages personnalisés.
+- Si la rubrique tirée n'a plus d'étape, une autre est tirée. Si plus aucune ligne n'en a, l'encadré félicite le joueur et l'invite à choisir un exercice.
 - L'encadré s'intitule « 🎲 Exercice conseillé » pour un tirage, « Ta sélection » dès qu'on modifie un réglage à la main.
 - Les règles du jeu en donnent un exemple (« Le prochain exercice conseillé »).
 
-### Réglages personnalisés
-Sous l'encadré, un bloc **Réglages personnalisés**, replié à l'ouverture, regroupe la rubrique, les niveaux et le facteur de risque décrits ci-dessous.
+### Automatique ou choisir un exercice
+En haut de l'écran de jeu, un sélecteur propose **Automatique** (l'encadré de l'exercice conseillé, avec le bouton 🎲 pour en tirer un autre) ou **Choisir un exercice** (la rubrique, les niveaux et le facteur de risque décrits ci-dessous). On arrive en mode automatique ; VerbStar fonctionne de la même façon.
 
 ### Rubriques
 - Choix unique parmi quatre cases : Lexique, Conjugaison, Grammaire, ou **Toutes les rubriques**. On ne peut pas en combiner deux. Aucune n'est choisie à l'ouverture.

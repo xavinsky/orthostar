@@ -317,13 +317,11 @@ function renderSetup() {
   state.screen = 'setup';
   var gl = computeGainLoss(state.factor);
   app.innerHTML =
-    // En haut : l'exercice à jouer (tiré au sort à l'arrivée) et Commencer ;
-    // dessous, repliés, les réglages personnalisés pour le modifier.
-    '<div class="next-box"><div class="next-label" id="pickLabel"></div><div class="next-pick" id="pickSummary"></div>' +
-    '<div class="actions"><button class="btn primary big-btn" id="startBtn" type="button">Commencer</button>' +
-    '<button class="btn ghost" id="suggestBtn" type="button" title="Tirer un autre exercice conseillé">🎲 Tirer un exo</button></div></div>' +
-    challengeBoxHtml() +
-    '<details class="custom"><summary>Réglages personnalisés</summary>' +
+    // Deux façons de choisir l'exercice : automatique (tiré au sort à l'arrivée) ou choisi à la main.
+    '<div class="mode-switch" id="modeSwitch"><button type="button" data-m="auto">Automatique</button>' +
+    '<button type="button" data-m="choose">Choisir un exercice</button></div>' +
+    '<div class="next-box" id="autoPanel"><div class="next-label" id="pickLabel"></div><div class="next-pick" id="pickSummary"></div></div>' +
+    '<div id="choosePanel" hidden>' +
     '<h3>Rubrique <span class="h-note">(une seule, ou toutes)</span></h3><div class="chips" id="kindPicker">' + KIND_ORDER.map(function (k) {
       return '<button type="button" class="chip kind k-' + k + '" data-k="' + k + '">' +
         '<strong>' + KINDS[k].name + '</strong><span>' + KINDS[k].hint + '</span><span class="count" data-count-kind="' + k + '"></span></button>';
@@ -343,7 +341,17 @@ function renderSetup() {
         '<span class="star-glyphs">' + starGlyphs(s.stars - handicap(), maxStars(handicap())) + '</span><span>×' + s.factor + (s.multiplier > 1 ? ' · ' + s.multiplier + '× questions' : '') + '</span></button>';
     }).join('') + '</div>' +
     '<div class="risk-preview"><span class="gain">Bonne réponse <b id="gainPreview">+' + gl.gain + '</b></span>' +
-    '<span class="loss">Mauvaise réponse <b id="lossPreview">−' + gl.loss + '</b></span></div></details>';
+    '<span class="loss">Mauvaise réponse <b id="lossPreview">−' + gl.loss + '</b></span></div></div>' +
+    '<div class="actions"><button class="btn primary big-btn" id="startBtn" type="button">Commencer</button>' +
+    '<button class="btn ghost" id="suggestBtn" type="button" title="Tirer un autre exercice conseillé">🎲 Tirer un exo</button></div>' +
+    challengeBoxHtml();
+
+  Array.prototype.forEach.call(document.querySelectorAll('#modeSwitch button'), function (b) {
+    b.addEventListener('click', function () {
+      showSetupMode(b.getAttribute('data-m'));
+      if (b.getAttribute('data-m') === 'auto') applySuggestion(); else { state.pickSource = 'custom'; refreshSetup(); }
+    });
+  });
 
   $('suggestBtn').addEventListener('click', applySuggestion);
   Array.prototype.forEach.call(document.querySelectorAll('#kindPicker .chip'), function (b) {
@@ -357,7 +365,14 @@ function renderSetup() {
   });
   $('startBtn').addEventListener('click', startGame);
   $('challengeBtn').addEventListener('click', startChallenge);
+  showSetupMode('auto');
   applySuggestion();
+}
+function showSetupMode(m) {
+  Array.prototype.forEach.call(document.querySelectorAll('#modeSwitch button'), function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+  $('autoPanel').hidden = m !== 'auto';
+  $('choosePanel').hidden = m !== 'choose';
+  $('suggestBtn').hidden = m !== 'auto';
 }
 
 // Sélections de niveaux autorisées : un seul niveau, ou tous les niveaux.
@@ -379,13 +394,13 @@ function refreshSummary() {
   var kinds = setupKinds(), levels = setupLevels();
   $('pickLabel').textContent = state.pickSource === 'custom' ? 'Ta sélection' : '🎲 Exercice conseillé';
   if (!kinds.length || !levels.length) {
-    $('pickSummary').innerHTML = '<span class="muted">Choisis une rubrique et un niveau dans les réglages personnalisés.</span>';
+    $('pickSummary').innerHTML = '<span class="muted">Choisis une rubrique et un niveau.</span>';
     return;
   }
   var opt = STAR_FACTORS.filter(function (x) { return x.factor === state.factor; })[0];
   $('pickSummary').innerHTML = '<span class="combo">' + comboHtml(kinds, levels) + '</span> ' +
     '<span class="star-glyphs has">' + starGlyphs(opt.stars - handicap(), maxStars(handicap())) + '</span> <span class="muted">(×' + state.factor + ')</span>' +
-    (state.pickSource === 'max' ? '<div class="muted">Toutes les lignes ont le maximum d\'étoiles. Bravo ! Choisis librement dans les réglages personnalisés.</div>' : '');
+    (state.pickSource === 'max' ? '<div class="muted">Toutes les lignes ont le maximum d\'étoiles. Bravo ! Choisis librement un exercice.</div>' : '');
 }
 
 // Met à jour les compteurs, affiche le meilleur résultat de la sélection et
