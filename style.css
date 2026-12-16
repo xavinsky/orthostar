@@ -45,6 +45,22 @@
     --shadow:none; --card-border:1px solid var(--border);
   }
 }
+:root[data-theme="dark"]{
+    --h1:hsl(222 55% 70%); --h2:hsl(184 90% 43%); --h3:hsl(142 58% 46%);
+    --h4:hsl(18 68% 54%); --h5:hsl(28 90% 57%); --h6:#d6d9e0;
+    --h1-soft:hsl(222 30% 18%); --h2-soft:hsl(184 40% 14%); --h3-soft:hsl(142 30% 14%);
+    --h4-soft:hsl(18 35% 15%); --h5-soft:hsl(28 35% 15%);
+    --link:hsl(184 70% 55%);
+    --bg:hsl(0 0% 4%); --surface:hsl(0 0% 12%); --surface2:hsl(0 0% 9%);
+    --text:#e4e6eb; --muted:#a7adba; --border:hsl(222 55% 80% / .35);
+    --nav-bg:hsl(0 0% 4%); --nav-text:hsl(222 55% 80%);
+    --nav-hover:hsl(0 0% 14%); --nav-on:hsl(0 0% 20%); --nav-on-text:#fff;
+    --side-bg:hsl(0 0% 4%); --side-text:hsl(222 55% 80%);
+    --side-hover:hsl(0 0% 14%); --side-on:hsl(0 0% 20%); --side-on-text:#fff;
+    --side-border:hsl(222 55% 80% / .35);
+    --field-grad:linear-gradient(135deg, hsl(142 15% 14%), hsl(142 15% 19%));
+    --shadow:none; --card-border:1px solid var(--border);
+  }
 
 *{box-sizing:border-box;}
 html{font-size:var(--base);}
@@ -174,6 +190,7 @@ kbd{font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.85em; paddi
 /* Couleurs des niveaux : 1 vert, 2 bleu, 3 ambre, 4 rouge foncé */
 :root{--lv4:hsl(350 70% 38%); --lv4-soft:hsl(350 70% 94%);}
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--lv4:hsl(350 70% 58%); --lv4-soft:hsl(350 35% 16%);} }
+:root[data-theme="dark"]{--lv4:hsl(350 70% 58%); --lv4-soft:hsl(350 35% 16%);}
 .lv-1{--lv:var(--h3); --lv-soft:var(--h3-soft);} .lv-2{--lv:var(--h1); --lv-soft:var(--h1-soft);}
 .lv-3{--lv:var(--h5); --lv-soft:var(--h5-soft);} .lv-4{--lv:var(--lv4); --lv-soft:var(--lv4-soft);}
 .lv-all{--lv:var(--h6); --lv-soft:var(--surface2);}
@@ -341,3 +358,8 @@ details.custom > summary{cursor:pointer; font-family:var(--fh); font-weight:700;
 .mode-switch button{flex:1; padding:7px 10px; background:var(--surface); border:none; font:inherit; font-weight:700; color:var(--muted); cursor:pointer;}
 .mode-switch button + button{border-left:1px solid var(--border);}
 .mode-switch button.on{background:var(--h1); color:#fff;}
+
+/* Bouton de thème (theme.js), tout à droite de la barre du haut */
+.nav .theme-toggle{margin-left:auto; background:none; border:0; color:var(--nav-text); font:inherit; font-size:1.25em; line-height:1; cursor:pointer; padding:5px 10px; border-radius:6px;}
+.nav .theme-toggle:hover{background:var(--nav-hover);}
+.nav .version ~ .theme-toggle{margin-left:0;}
