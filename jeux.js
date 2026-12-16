@@ -1077,7 +1077,8 @@ renderPlayerSelect();
 function restoreOnline(localUser, data) {
   var saved = (data && data.orthostar) || {};
   // Sans catégorie sauvegardée, rien n'est inventé : le jeu la demandera à la prochaine sélection du joueur.
-  var category = CATEGORIES[saved.category] ? saved.category : null, hc = category ? CATEGORIES[category].handicap : 0;
+  // Un joueur déjà présent sur cet appareil garde sa catégorie : la restauration fusionne ses scores avec la sauvegarde.
+  var category = loadCategory(localUser) || (CATEGORIES[saved.category] ? saved.category : null), hc = category ? CATEGORIES[category].handicap : 0;
   if (category) saveCategory(localUser, category);
   var records = loadRecords(localUser);
   Object.keys(saved).forEach(function (entry) {

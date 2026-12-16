@@ -217,7 +217,7 @@
       activeUser = name;
       if (host.onRestored) { host.onRestored(name); return; }
       await render();
-      status('Joueur restauré.', 'ok');
+      status(result.merged ? 'Scores fusionnés dans le joueur existant.' : 'Joueur restauré.', 'ok');
     });
   }
 
