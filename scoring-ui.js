@@ -15,7 +15,7 @@
  *     restore: function (localUser, data) { range les scores restaurés et inscrit le joueur (promesse admise) }
  *   });
  *   ScoringUI.renderRanking(element, {  // classement commun aux jeux, dans la page du jeu (mêmes options, plus :)
- *     local: [{ metric: 'stars', rows: [{ name, note, value, me }] }],  // classement local, trié, par mesure
+ *     local: [{ metric: 'stars', rows: [{ name, category, value, me }] }],  // classement local, trié, par mesure
  *     buttonClass: 'btn primary'   // classes du bouton de partage
  *   });
  *   Chaque mesure peut avoir format: function (valeur) { return texte }.
@@ -574,7 +574,7 @@
         var metric = options.metrics.filter(function (x) { return x.id === l.metric; })[0] || { label: l.metric };
         if (!l.rows.length) return '';
         return '<h4>' + esc(metric.label) + '</h4>' + (l.rows.length
-          ? rankTable(l.rows.map(function (r, i) { return rowHtml(i + 1, r.name, r.note, fmt(metric, r.value), r.me); }).join(''))
+          ? rankTable(l.rows.map(function (r, i) { return rowHtml(i + 1, r.name, '', fmt(metric, r.value), r.me, r.category); }).join(''))
           : '<p class="muted">Personne pour l\'instant.</p>');
       }).join('')
       : '<p class="muted">Personne au classement pour l\'instant. Termine une partie pour y apparaître !</p>';

@@ -1034,10 +1034,10 @@ function renderProfile() {
 function renderLeaderboard() {
   var list = loadLeaderboard(), me = state.player.trim();
   var stars = list.map(function (e) {
-    return { name: e.name, note: CATEGORIES[e.category] ? '· ' + CATEGORIES[e.category].name : '', value: e.totalStars || 0, me: e.name === me };
+    return { name: e.name, category: e.category, value: e.totalStars || 0, me: e.name === me };
   });
   var challenge = list.filter(function (e) { return e.challenge > 0; }).sort(function (a, b) { return b.challenge - a.challenge; }).map(function (e) {
-    return { name: e.name, note: CATEGORIES[e.category] ? '· ' + CATEGORIES[e.category].name : '', value: e.challenge, me: e.name === me };
+    return { name: e.name, category: e.category, value: e.challenge, me: e.name === me };
   });
   var box = $('leaderboardApp');
   box.innerHTML = '<h2>Classement</h2><div id="rankingBox"></div>';
