@@ -1115,6 +1115,7 @@ function onlineHost(localUser) {
       { id: 'challenge:' + currentMonth(), label: 'Challenge total de ' + monthLabel(currentMonth()), format: function (v) { return v + ' pts'; }, value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
     ],
     category: function () { return loadCategory(localUser); },
+    onShared: function () { goTab('classement'); },
     compile: compileOnline,
     restore: restoreOnline,
     onRestored: function () { refreshProfileLabel(); renderProfile(); },

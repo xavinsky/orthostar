@@ -8,6 +8,7 @@
  *     metrics: [{ id: 'stars', label: "Total d'étoiles", value: function () { return entier (ou promesse) } }, ...],
  *     // Une page qui réunit plusieurs jeux (EduStar) précise le jeu de chaque mesure (`game`) et, quand deux mesures ont la
  *     // même métrique (`stars:2026-12` pour deux jeux), un `id` unique et le nom de la métrique envoyée (`name`).
+ *     onShared: function (groupe) { facultatif : appelé après un partage réussi (la page ouvre le classement) },
  *     // `compile` et `restore` sont facultatifs : sans eux, le panneau n'offre ni sauvegarde ni restauration.
  *     compile: function () { return entrées { "<jeu>": { "<clé>": entier } } du joueur courant (ou promesse) },
  *     restore: function (localUser, data) { range les scores restaurés et inscrit le joueur (promesse admise) }
@@ -248,14 +249,7 @@
           '<label>Score <select id="sc-smetric">' + metricOptions() + '</select></label></p>' +
           '<p id="sc-sinfo"></p><button type="button" id="sc-share">Partager ce score</button>' +
           (host.metrics.length > 1 ? ' <button type="button" id="sc-shareall">Partager tous mes scores</button>' : '') + ' ' + cancelHtml('sc-shareform') +
-          '<p class="sc-note">3 envois par jour au plus, pour chaque groupe et chaque type de score. Rien n\'est envoyé sans ton clic.</p>') +
-        '<h3>Classement</h3>' +
-        '<p>' + toggleHtml('sc-boardform', 'Voir un classement') + '</p>' +
-        formHtml('sc-boardform',
-          '<p><label>Groupe <select id="sc-lgroup">' + groupOptions(names, chosen) + '</select></label> ' +
-          '<label>Score <select id="sc-lmetric">' + metricOptions() + '</select></label></p>' +
-          '<button type="button" id="sc-board">Afficher</button> ' + cancelHtml('sc-boardform')) +
-        '<div id="sc-boardout"></div>';
+          '<p class="sc-note">3 envois par jour au plus, pour chaque groupe et chaque type de score. Rien n\'est envoyé sans ton clic.</p>');
     }
     if (host.compile) {
       html += '<h3>Sauvegarde</h3><p class="sc-note">Garde tes scores en ligne pour les retrouver sur un autre poste. Une sauvegarde par jour.</p>' +
@@ -338,6 +332,7 @@
         await sendCategory(S, localUser, g, metric.game);
         status('Score partagé dans « ' + g + ' ».', 'ok');
         refreshInfo();
+        if (host.onShared) host.onShared(g);
       }
       on('sc-share', share);
       // Envoie d'un coup toutes les mesures (tous les jeux) dont le score a changé et dont le quota du jour le permet.
@@ -362,21 +357,9 @@
         if (empty.length) parts.push('Pas encore de score : ' + empty.join(', ') + '.');
         status(parts.join(' '), blocked.length && !done.length ? 'err' : 'ok');
         refreshInfo();
+        if (done.length && host.onShared) host.onShared(g);
       }
       on('sc-shareall', shareAll);
-      on('sc-board', async function () {
-        var g = $('sc-lgroup').value, metric = metricById($('sc-lmetric').value);
-        var rows = await S.leaderboard(localUser, g, mName(metric), metric.game);
-        var categories = await categoryMap(S, localUser, g, metric.game);
-        $('sc-boardout').innerHTML = rows.length
-          ? '<table class="sc-table"><tr><th>#</th><th>Joueur</th><th>Score</th></tr>' + rows.map(function (r) {
-            var mine = r.nickname === st.nickname && r.description === st.description;
-            return '<tr' + (mine ? ' style="font-weight:700"' : '') + '><td>' + r.rank + '</td><td>' + categoryIcon(categories[rowKey(r.nickname, r.description)]) + esc(r.nickname) +
-              (r.description ? ' <span class="sc-note">' + esc(r.description) + '</span>' : '') + '</td><td>' + esc(r.value) + '</td></tr>';
-          }).join('') + '</table>'
-          : '<p>Personne n\'a encore partagé de score ici.</p>';
-        status('');
-      });
     }
     on('sc-backup', async function () {
       if (!S.canBackup(localUser)) { status('Une sauvegarde par jour : reviens demain.', 'err'); return; }
