@@ -1013,8 +1013,7 @@ function renderProfile() {
     }).join('') + '</div>' : '<p class="muted">Aucune partie terminée pour l\'instant. Joue une partie pour remplir ton profil !</p>') +
     '<div id="backupMount"></div>' +
     '<div class="reset-block">' +
-    '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>' +
-    '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button></div>';
+    '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>';
 
   if (window.PlayerUI) window.PlayerUI.renderOnline($('onlineMount'), onlineHost(state.player.trim()), $('backupMount'));
   Array.prototype.forEach.call(document.querySelectorAll('.trash'), function (b) {
@@ -1029,7 +1028,6 @@ function renderProfile() {
     });
     $('purgeNo').addEventListener('click', function () { $('purgeZone').innerHTML = ''; });
   });
-  $('playBtn').addEventListener('click', function () { if (state.screen !== 'quiz') renderSetup(); goTab('jeu'); });
 }
 
 /* ================= CLASSEMENT ================= */
