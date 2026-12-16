@@ -279,9 +279,10 @@ Le bouton **Commencer** (dans l'encadré du haut) reste grisé tant qu'aucune ru
 - Un bouton réinitialise les statistiques par question, avec confirmation. Les étoiles et les records sont conservés.
 
 ### Mois et exercices modifiés
-- **Mois** : le challenge total et les classements en ligne sont mensuels. Le mois courant (`currentMonth`, date locale) donne la clé du challenge (`challenge:<nom>:<AAAA-MM>`) et les métriques en ligne `stars:<AAAA-MM>` et `challenge:<AAAA-MM>`. Au changement de mois, le record du challenge repart de zéro et les classements en ligne sont ceux du nouveau mois ; les étoiles locales sont conservées et sont à republier (« Partager mon nouveau score »). La première publication est `RELEASE_MONTH` (2026-12).
-- **Exercices modifiés** : un exercice est une rubrique à un niveau (`lexique:3`). `REVISIONS` (dans `jeux.js`) liste ceux qui ont été modifiés depuis la publication, avec le mois de modification. Chaque ligne de score garde la révision de sa sélection à son obtention (`rev`, la plus récente de ses exercices : une sélection « toutes les rubriques » ou « tous les niveaux » dépend de chacun). Si l'un des exercices a une révision plus récente, la ligne est supprimée au chargement et le profil l'indique. Dans la sauvegarde, la clé est `<ligne>@<révision>` : restaurer une ancienne sauvegarde ne redonne pas les étoiles d'un exercice modifié.
-- **À faire quand on modifie un exercice** (questions du lexique d'un niveau, règle de grammaire, verbes ou temps d'un niveau, ou toute règle qui change ce qu'il faut répondre) : ajouter ou mettre à jour `REVISIONS['<rubrique>:<niveau>'] = 'AAAA-MM'` avec le mois de publication. Une correction qui ne change pas la difficulté ni la réponse attendue (faute de frappe dans une explication) ne demande rien.
+- **Mois** : le challenge total et les classements en ligne sont mensuels. Le mois courant (`currentMonth`, date locale) donne la clé du challenge (`challenge:<nom>:<AAAA-MM>`) et les métriques en ligne `stars:<AAAA-MM>` et `challenge:<AAAA-MM>`. Au changement de mois, le record du challenge repart de zéro et les classements en ligne sont ceux du nouveau mois ; les étoiles locales sont conservées et sont à republier (« Partager mon nouveau score »). La première publication est `FIRST_RELEASE_MONTH` (2026-12) : base des lignes sans révision, à ne jamais changer.
+- **Exercices modifiés** : un exercice est une rubrique à un niveau (`lexique:3`). `REVISIONS` (dans `jeux.js`) liste ceux qu'une version mensuelle a modifiés, avec le mois de cette version. Chaque ligne de score garde la révision de sa sélection à son obtention (`rev`, la plus récente de ses exercices : une sélection « toutes les rubriques » ou « tous les niveaux » dépend de chacun). Si l'un des exercices a une révision plus récente, la ligne est supprimée au chargement et le profil l'indique. Dans la sauvegarde, la clé est `<ligne>@<révision>` : restaurer une ancienne sauvegarde ne redonne pas les étoiles d'un exercice modifié.
+- **Rythme des versions** : une grosse version par mois, où les classements repartent de zéro et où les exercices modifiés remettent leurs étoiles à zéro ; entre deux, seulement des correctifs, qui n'affectent jamais les étoiles.
+- **À faire pour la version mensuelle** : pour chaque exercice dont le contenu change (questions du lexique d'un niveau, règle de grammaire, verbes ou temps d'un niveau), ajouter ou mettre à jour `REVISIONS['<rubrique>:<niveau>'] = 'AAAA-MM'` avec le mois de la version. **Pour un correctif** (faute dans une question, explication, bogue) : ne rien écrire dans `REVISIONS`, même si le fichier de questions change.
 
 ### Classement
 - Onglet de la barre de navigation, après « Profil ». Même affichage que dans VerbStar (panneau commun `scoring-ui.js`) : classements des groupes liés, puis classement local.
@@ -417,7 +418,7 @@ python3 -I outils/lexique_construire.py donnees/lexique_candidats.tsv lexique.ts
 
 ## 11. Modifier le lexique
 
-Après avoir modifié des questions d'un niveau (ajout, retrait, changement de réponse), renseigner `REVISIONS['lexique:<niveau>']` (section 7, « Mois et exercices modifiés »).
+Pour la version mensuelle qui modifie des questions d'un niveau (ajout, retrait, changement de réponse), renseigner `REVISIONS['lexique:<niveau>']` (section 7, « Mois et exercices modifiés ») ; pas pour un correctif.
 
 `lexique.tsv` est la liste de référence : une ligne par mot, colonnes séparées par des tabulations, encodage UTF-8. Il s'ouvre dans LibreOffice Calc ou Excel (séparateur : tabulation, sans séparateur de texte) ou dans un éditeur de texte.
 
@@ -450,7 +451,7 @@ Les scripts de génération (section 10) n'écrivent jamais dans `lexique.tsv`.
 
 ## 12. Grammaire
 
-Après avoir modifié une règle (ou ajouté ou retiré une règle d'un niveau), renseigner `REVISIONS['grammaire:<niveau>']` ; pour la conjugaison, `REVISIONS['conjugaison:<niveau>']` quand les verbes ou les temps d'un niveau changent (section 7).
+Pour la version mensuelle qui modifie une règle (ou ajoute ou retire une règle d'un niveau), renseigner `REVISIONS['grammaire:<niveau>']` ; pour la conjugaison, `REVISIONS['conjugaison:<niveau>']` quand les verbes ou les temps d'un niveau changent (section 7). Pas pour un correctif.
 
 `grammaire.js` décrit 32 règles, 8 par niveau. Chaque règle fabrique une phrase à trou à partir d'un vocabulaire tiré au hasard :
 - prénoms et groupes (*Léa*, *mon frère*, *les filles*, *mes cousins*), avec leur genre ;

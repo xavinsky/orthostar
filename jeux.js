@@ -111,23 +111,27 @@ function countsFor(kinds, level) {
 }
 
 /* ================= MOIS ET RÉVISIONS ================= */
-// Le challenge total et les classements en ligne sont mensuels. Les étoiles d'une ligne de score durent tant que
-// l'exercice n'est pas modifié : un exercice est une rubrique à un niveau, une ligne qui en regroupe plusieurs
-// (toutes les rubriques, tous les niveaux) dépend de chacun d'eux.
-var RELEASE_MONTH = '2026-12'; // mois de la première publication
-// Exercices modifiés depuis la publication, par `rubrique:niveau` (ex. 'lexique:3') : mois (AAAA-MM) de la
-// modification. Les lignes de score obtenues avant ce mois sont remises à zéro.
+// Le challenge total et les classements en ligne sont mensuels. Une grosse version paraît chaque mois ; entre deux,
+// seuls des correctifs paraissent et ils ne touchent pas aux étoiles. Les étoiles d'une ligne de score durent donc
+// tant que la version mensuelle ne modifie pas l'exercice : un exercice est une rubrique à un niveau, une ligne qui
+// en regroupe plusieurs (toutes les rubriques, tous les niveaux) dépend de chacun d'eux.
+// Mois de la première publication : base des lignes sans révision. Ne jamais le changer (toutes les étoiles
+// repartiraient de zéro).
+var FIRST_RELEASE_MONTH = '2026-12';
+// Exercices modifiés par une version mensuelle, par `rubrique:niveau` (ex. 'lexique:3') : mois (AAAA-MM) de cette
+// version. Les lignes de score obtenues avant ce mois sont remises à zéro. Ne se modifie que pour la version
+// mensuelle, jamais pour un correctif.
 var REVISIONS = {};
 function currentMonth() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
 function monthLabel(m) { var p = m.split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); }
-function cellRevision(kind, level) { return REVISIONS[kind + ':' + level] || RELEASE_MONTH; }
+function cellRevision(kind, level) { return REVISIONS[kind + ':' + level] || FIRST_RELEASE_MONTH; }
 // Révision d'une sélection : la plus récente de ses exercices (les mois AAAA-MM se comparent comme du texte).
 function comboRevision(kinds, levels) {
-  var rev = RELEASE_MONTH;
+  var rev = FIRST_RELEASE_MONTH;
   kinds.forEach(function (k) { levels.forEach(function (l) { if (cellRevision(k, l) > rev) rev = cellRevision(k, l); }); });
   return rev;
 }
-function recordIsCurrent(r) { return (r.rev || RELEASE_MONTH) === comboRevision(r.kinds || [], r.levels || []); }
+function recordIsCurrent(r) { return (r.rev || FIRST_RELEASE_MONTH) === comboRevision(r.kinds || [], r.levels || []); }
 
 /* ================= COMBINAISONS, RECORDS, ÉTOILES ================= */
 // Une combinaison = un ensemble de rubriques + un ensemble de niveaux.
@@ -234,7 +238,7 @@ function saveRecords(p, r) { saveJson('records:' + p, r); updateLeaderboard(p); 
 function loadChallenge(p, month) {
   month = month || currentMonth();
   var c = loadJson('challenge:' + p + ':' + month, null);
-  return c || (month === RELEASE_MONTH ? loadJson('challenge:' + p, null) : null);
+  return c || (month === FIRST_RELEASE_MONTH ? loadJson('challenge:' + p, null) : null);
 }
 function saveChallengeRecord(p, record) { saveJson('challenge:' + p + ':' + currentMonth(), record); }
 function updateLeaderboard(p) {
@@ -245,7 +249,7 @@ function loadLeaderboard() {
   var month = currentMonth();
   var list = lsKeys('leaderboard:').map(function (k) { return loadJson(k, null); }).filter(Boolean);
   // Le challenge d'un mois passé ne compte plus.
-  list.forEach(function (e) { if ((e.challengeMonth || RELEASE_MONTH) !== month) e.challenge = 0; });
+  list.forEach(function (e) { if ((e.challengeMonth || FIRST_RELEASE_MONTH) !== month) e.challenge = 0; });
   list.sort(function (a, b) { return (b.totalStars || 0) - (a.totalStars || 0); });
   return list;
 }
@@ -1109,7 +1113,7 @@ renderPlayerSelect();
 // (`challenge:AAAA-MM`). Les métriques en ligne portent aussi le mois (`stars:AAAA-MM`, `challenge:AAAA-MM`).
 function compileOnline() {
   var user = state.player.trim(), records = loadRecords(user), entries = {};
-  Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k + '@' + (records[k].rev || RELEASE_MONTH)] = n; });
+  Object.keys(records).forEach(function (k) { var n = starsFor(records[k]); if (n > 0) entries[k + '@' + (records[k].rev || FIRST_RELEASE_MONTH)] = n; });
   var category = loadCategory(user);
   if (category) entries.category = category;
   var c = loadChallenge(user);
@@ -1124,7 +1128,7 @@ function restoreOnline(localUser, data) {
   if (category) saveCategory(localUser, category);
   var records = loadRecords(localUser);
   Object.keys(saved).forEach(function (entry) {
-    var at = entry.split('@'), key = at[0], rev = at[1] || RELEASE_MONTH;
+    var at = entry.split('@'), key = at[0], rev = at[1] || FIRST_RELEASE_MONTH;
     var parts = key.split('|'), n = saved[entry];
     if (entry === 'category') return;
     if (parts.length !== 2 || !(n > 0)) return;
