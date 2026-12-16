@@ -51,7 +51,7 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function $(id) { return body.querySelector('#' + id); }
+  function $(id) { return root.document.getElementById(id); }
 
   var CSS = '' +
     '.sc-body{padding:0 0 6px}' +
@@ -156,8 +156,8 @@
         '<p>Identifiant : <span class="sc-secret" id="sc-pid">••••••••••••••••••••••</span> ' +
         '<button type="button" class="sc-quiet" id="sc-showpid">Afficher</button><button type="button" class="sc-quiet" id="sc-copypid">Copier</button></p>' +
         '<p class="sc-warn">Cet identifiant donne accès à ton compte (scores sauvegardés, groupes) : ne le partage pas.</p>' +
-        '<button type="button" id="sc-backup">Sauvegarder mes scores</button>' :
-        '<button type="button" id="sc-backup0">Sauvegarder mes scores</button>');
+        '<div data-status><button type="button" id="sc-backup">Sauvegarder mes scores</button></div>' :
+        '<div data-status><button type="button" id="sc-backup0">Sauvegarder mes scores</button></div>');
     } else inner = backupLinkHtml();
     if (host.restore) inner += restoreFormHtml(hasAccount ? '' : localUser);
     if (!inner) return '';
@@ -389,7 +389,7 @@
     on('sc-backup', async function () {
       if (!S.canBackup(localUser)) { status('Une sauvegarde par jour : reviens demain.', 'err'); return; }
       await S.backupUser(localUser, await host.compile());
-      status('Scores sauvegardés.', 'ok');
+      status('Scores sauvegardés dans le cloud (' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '). Note ton identifiant pour restaurer sur un autre poste.', 'ok');
     });
     bindRestore();
   }
