@@ -142,10 +142,12 @@
   function groupOptions(names, selected) {
     return names.map(function (n) { return '<option' + (n === selected ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
   }
-  function metricOptions() {
-    return host.metrics.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.label) + '</option>'; }).join('');
+  // Scores proposables au partage : ceux de tous les jeux (`shareMetrics`), où que soit le formulaire.
+  function shareList() { return host.shareMetrics || host.metrics; }
+  function metricOptions(list) {
+    return list.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.label) + '</option>'; }).join('');
   }
-  function metricById(id) { return host.metrics.filter(function (m) { return m.id === id; })[0]; }
+  function metricById(id) { return shareList().filter(function (m) { return m.id === id; })[0]; }
   // Nom de la métrique envoyée au serveur et jeu de la mesure (`undefined` : le jeu du client).
   function mName(m) { return m.name || m.id; }
 
@@ -285,9 +287,9 @@
       html += '<p>' + toggleHtml('sc-shareform', 'Partager') + '</p>' +
         formHtml('sc-shareform',
           '<p><label>Groupe <select id="sc-sgroup">' + groupOptions(names, chosen) + '</select></label> ' +
-          '<label>Score <select id="sc-smetric">' + metricOptions() + '</select></label></p>' +
+          '<label id="sc-smlabel">Score à partager <select id="sc-smetric"></select></label></p>' +
           '<p id="sc-sinfo"></p><button type="button" id="sc-share">Partager ce score</button>' +
-          (host.metrics.length > 1 ? ' <button type="button" id="sc-shareall">Partager tous mes scores</button>' : '') + ' ' + cancelHtml('sc-shareform') +
+          (shareList().length > 1 ? ' <button type="button" id="sc-shareall">Partager tous mes scores</button>' : '') + ' ' + cancelHtml('sc-shareform') +
           '<p class="sc-note">3 envois par jour au plus, pour chaque groupe et chaque type de score. Rien n\'est envoyé sans ton clic.</p>');
     }
     html += '<div id="sc-conflict"></div><div class="sc-status" id="sc-status"></div>' + placeBackup(backupSectionHtml('', true));
@@ -346,20 +348,38 @@
     on('sc-join', join);
 
     if (groups.length) {
+      // Le menu ne propose que les scores pas encore à jour dans le groupe choisi.
+      var fillMetrics = async function () {
+        var g = $('sc-sgroup').value, pending = [], list = shareList();
+        for (var i = 0; i < list.length; i++) {
+          if ((await shareState(localUser, g, list[i])).need) pending.push(list[i]);
+        }
+        var select = $('sc-smetric'), before = select.value;
+        select.innerHTML = pending.length ? metricOptions(pending) : '<option value="">Tous tes scores sont à jour</option>';
+        if (pending.some(function (m) { return m.id === before; })) select.value = before;
+        select.disabled = !pending.length;
+        $('sc-share').disabled = !pending.length;
+      };
       var refreshInfo = async function () {
+        await fillMetrics();
         var metric = metricById($('sc-smetric').value), g = $('sc-sgroup').value;
+        if (!metric) { $('sc-sinfo').textContent = ''; return; }
         var value = await metric.value();
         $('sc-sinfo').innerHTML = 'Score à envoyer : <b>' + esc(value) + '</b> · envois restants aujourd\'hui : <b>' + S.remaining(localUser, g, mName(metric), metric.game) + '</b>';
       };
       $('sc-sgroup').addEventListener('change', refreshInfo);
-      $('sc-smetric').addEventListener('change', refreshInfo);
+      $('sc-smetric').addEventListener('change', async function () {
+        var metric = metricById($('sc-smetric').value);
+        if (metric) $('sc-sinfo').innerHTML = 'Score à envoyer : <b>' + esc(await metric.value()) + '</b> · envois restants aujourd\'hui : <b>' + S.remaining(localUser, $('sc-sgroup').value, mName(metric), metric.game) + '</b>';
+      });
       refreshInfo();
       async function share() {
         var g = $('sc-sgroup').value, metric = metricById($('sc-smetric').value);
         try { root.localStorage.setItem(LAST_GROUP, g); } catch (e) { /* stockage indisponible */ }
-        var result = await S.submit(localUser, g, mName(metric), await metric.value(), metric.game);
+        var value = (await shareState(localUser, g, metric)).value;
+        var result = await S.submit(localUser, g, mName(metric), value, metric.game);
         if (result.code === 1) { askDescription(localUser, result.proposed_description, share); return; }
-        rememberPublished(localUser, g, metric, Number(await metric.value()) || 0);
+        rememberPublished(localUser, g, metric, value);
         await sendCategory(S, localUser, g, metric.game);
         status('Score partagé dans « ' + g + ' ».', 'ok');
         refreshInfo();
@@ -368,13 +388,13 @@
       on('sc-share', share);
       // Envoie d'un coup toutes les mesures (tous les jeux) dont le score a changé et dont le quota du jour le permet.
       async function shareAll() {
-        var g = $('sc-sgroup').value, done = [], blocked = [], empty = [];
+        var g = $('sc-sgroup').value, done = [], current = [], blocked = [], empty = [];
         try { root.localStorage.setItem(LAST_GROUP, g); } catch (e) { /* stockage indisponible */ }
-        for (var i = 0; i < host.metrics.length; i++) {
-          var m = host.metrics[i], value = Number(await m.value()) || 0, known = publishedValue(localUser, g, m);
-          if (value <= 0) { empty.push(m.label); continue; }
-          // Même sans progression, le score est renvoyé : le serveur met alors à jour le pseudo et la description.
-          if (known !== null && known > value) value = known;
+        var all = shareList();
+        for (var i = 0; i < all.length; i++) {
+          var m = all[i], state = await shareState(localUser, g, m), value = state.value;
+          if ((Number(await m.value()) || 0) <= 0) { empty.push(m.label); continue; }
+          if (!state.need) { current.push(m.label); continue; }
           if (S.remaining(localUser, g, mName(m), m.game) <= 0) { blocked.push(m.label); continue; }
           var result = await S.submit(localUser, g, mName(m), value, m.game);
           if (result.code === 1) { askDescription(localUser, result.proposed_description, shareAll); return; }
@@ -384,6 +404,7 @@
         }
         var parts = [];
         if (done.length) parts.push('Partagé dans « ' + g + ' » : ' + done.join(', ') + '.');
+        if (current.length) parts.push('Déjà à jour : ' + current.join(', ') + '.');
         if (blocked.length) parts.push('Limite d\'envois du jour atteinte : ' + blocked.join(', ') + '.');
         if (empty.length) parts.push('Pas encore de score : ' + empty.join(', ') + '.');
         status(parts.join(' '), blocked.length && !done.length ? 'err' : 'ok');
@@ -445,10 +466,29 @@
     try { var v = parseInt(root.localStorage.getItem(publishedKey(localUser, group, metric)), 10); return isNaN(v) ? null : v; }
     catch (e) { return null; }
   }
+  // Pseudo et description sous lesquels le score a été publié : s'ils ont changé depuis, le score est à renvoyer.
+  function identityOf(localUser) {
+    var st = root.Scoring.state(localUser);
+    return st.nickname + '\n' + (st.description || '');
+  }
+  function publishedIdentity(localUser, group, metric) {
+    try { return root.localStorage.getItem(publishedKey(localUser, group, metric) + ':id'); } catch (e) { return null; }
+  }
   function rememberPublished(localUser, group, metric, value) {
     var before = publishedValue(localUser, group, metric);
-    if (before !== null && before >= value) return;
-    try { root.localStorage.setItem(publishedKey(localUser, group, metric), String(value)); } catch (e) { /* stockage indisponible */ }
+    if (before !== null && before > value) return;
+    try {
+      root.localStorage.setItem(publishedKey(localUser, group, metric), String(value));
+      root.localStorage.setItem(publishedKey(localUser, group, metric) + ':id', identityOf(localUser));
+    } catch (e) { /* stockage indisponible */ }
+  }
+  // Un score est à mettre à jour s'il est non nul et soit jamais publié, soit plus haut, soit publié sous un autre pseudo
+  // ou une autre description. Rend { value à envoyer, need }.
+  async function shareState(localUser, group, metric) {
+    var value = Number(await metric.value()) || 0, known = publishedValue(localUser, group, metric);
+    var need = value > 0 && (known === null || known < value || publishedIdentity(localUser, group, metric) !== identityOf(localUser));
+    if (known !== null && known > value) value = known;
+    return { value: value, need: need };
   }
   // Catégorie du joueur, publiée sous la mesure technique `category` (1 : collégien ou étranger, 2 : lycéen ou adulte)
   // et affichée en icône devant son pseudo dans les classements.

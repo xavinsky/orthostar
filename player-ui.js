@@ -198,6 +198,34 @@
     else inner.textContent = 'Les scores en ligne ne sont pas disponibles dans cette version.';
   }
 
+  // Scores partageables du joueur pour tous les jeux, lus dans le stockage local (entrée `<jeu>:leaderboard:<pseudo>` que
+  // chaque jeu tient à jour) : le formulaire de partage propose ainsi les scores de n'importe quel jeu, où qu'il soit.
+  var SHARE_GAMES = [{ id: 'orthostar', name: 'OrthoStar', challenge: true }, { id: 'verbstar', name: 'VerbStar' }];
+  var FIRST_RELEASE_MONTH = '2026-12';
+  function shareMetrics(name) {
+    var d = new Date(), month = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+    var label = new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    function entry(game) { try { return JSON.parse(root.localStorage.getItem(game + ':leaderboard:' + name)) || {}; } catch (e) { return {}; } }
+    var list = [];
+    SHARE_GAMES.forEach(function (g) {
+      list.push({
+        id: g.id + '/stars:' + month, name: 'stars:' + month, game: g.id,
+        label: g.name + ' : total d\'étoiles de ' + label,
+        format: function (v) { return '★ ' + v; },
+        value: function () { return Number(entry(g.id).totalStars) || 0; }
+      });
+      if (g.challenge) {
+        list.push({
+          id: g.id + '/challenge:' + month, name: 'challenge:' + month, game: g.id,
+          label: g.name + ' : challenge total de ' + label,
+          format: function (v) { return v + ' pts'; },
+          value: function () { var e = entry(g.id); return (e.challengeMonth || FIRST_RELEASE_MONTH) === month ? Number(e.challenge) || 0 : 0; }
+        });
+      }
+    });
+    return list;
+  }
+
   /* Désélectionne le joueur (ses données restent) : la page repasse en mode sans joueur. */
   async function logout() {
     try { root.localStorage.removeItem(SELECTED_KEY); } catch (e) { /* stockage indisponible */ }
@@ -310,5 +338,5 @@
     element.appendChild(box);
   }
 
-  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, descriptionOf: descriptionOf, nicknameOf: nicknameOf, create: create, render: render, renderOnline: renderOnline };
+  root.PlayerUI = { configure: configure, players: players, categoryOf: categoryOf, selected: selected, select: select, descriptionOf: descriptionOf, nicknameOf: nicknameOf, create: create, render: render, renderOnline: renderOnline, shareMetrics: shareMetrics };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1112,6 +1112,7 @@ function onlineHost(localUser) {
       { id: 'challenge:' + currentMonth(), label: 'Challenge total de ' + monthLabel(currentMonth()), format: function (v) { return v + ' pts'; }, value: function () { var c = loadChallenge(localUser); return c ? c.points : 0; } }
     ],
     category: function () { return loadCategory(localUser); },
+    shareMetrics: window.PlayerUI && localUser ? window.PlayerUI.shareMetrics(localUser) : undefined,
     onShared: function () { goTab('classement'); },
     backupUrl: '../edustar/profil.html',
     buttonClass: 'btn primary'
