@@ -365,12 +365,12 @@
         var metric = metricById($('sc-smetric').value), g = $('sc-sgroup').value;
         if (!metric) { $('sc-sinfo').textContent = ''; return; }
         var value = await metric.value();
-        $('sc-sinfo').innerHTML = 'Score à envoyer : <b>' + esc(value) + '</b> · envois restants aujourd\'hui : <b>' + S.remaining(localUser, g, mName(metric), metric.game) + '</b>';
+        $('sc-sinfo').innerHTML = 'Valeur à publier : <b>' + esc(value) + '</b> · envois possibles aujourd\'hui pour ce score dans ce groupe : <b>' + S.remaining(localUser, g, mName(metric), metric.game) + '</b>';
       };
       $('sc-sgroup').addEventListener('change', refreshInfo);
       $('sc-smetric').addEventListener('change', async function () {
         var metric = metricById($('sc-smetric').value);
-        if (metric) $('sc-sinfo').innerHTML = 'Score à envoyer : <b>' + esc(await metric.value()) + '</b> · envois restants aujourd\'hui : <b>' + S.remaining(localUser, $('sc-sgroup').value, mName(metric), metric.game) + '</b>';
+        if (metric) $('sc-sinfo').innerHTML = 'Valeur à publier : <b>' + esc(await metric.value()) + '</b> · envois possibles aujourd\'hui pour ce score dans ce groupe : <b>' + S.remaining(localUser, $('sc-sgroup').value, mName(metric), metric.game) + '</b>';
       });
       refreshInfo();
       async function share() {
