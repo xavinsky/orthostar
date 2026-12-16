@@ -62,7 +62,7 @@ ul,ol{margin:.3em 0; padding-left:1.4em;}
 li{margin:.12em 0;}
 
 /* Barre du haut */
-.nav{position:sticky; top:0; z-index:10; background:var(--nav-bg); filter:var(--shadow);
+.nav{font-family:var(--fb); font-size:var(--base); position:sticky; top:0; z-index:10; background:var(--nav-bg); filter:var(--shadow);
   border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; padding:5px 12px; flex-wrap:wrap;}
 .brand{font-family:var(--fh); font-weight:700; color:var(--nav-text); text-decoration:none; font-size:1.08em;}
 .nav .home-link{display:flex; flex:none; margin:-7px 0; filter:drop-shadow(0 0 2px rgba(255,255,255,.65));}
