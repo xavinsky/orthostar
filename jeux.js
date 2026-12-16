@@ -17,10 +17,12 @@ var LEVELS = {
 };
 var LEVEL_ORDER = [1, 2, 3, 4];
 
-// Catégorie du joueur : le handicap retire des niveaux de risque et des étoiles.
+// Catégorie du joueur : le handicap retire des niveaux de risque et des étoiles. Au challenge total, il retire aussi
+// un point par bonne réponse (au minimum 1) et remplace des questions faciles par des questions difficiles
+// (`challengeCells` : questions par rubrique et par niveau).
 var CATEGORIES = {
-  1: { name: 'Collégien ou étranger', handicap: 0 },
-  2: { name: 'Lycéen ou adulte', handicap: 1 }
+  1: { name: 'Collégien ou étranger', handicap: 0, challengeCells: { 1: 10, 2: 10, 3: 10, 4: 10 } },
+  2: { name: 'Lycéen ou adulte', handicap: 1, challengeCells: { 1: 4, 2: 8, 3: 12, 4: 16 } }
 };
 var CATEGORY_ORDER = [1, 2];
 
@@ -40,10 +42,10 @@ var STAR_FACTORS = [
   { stars: 5, factor: 0.1, multiplier: 6 }
 ];
 
-// Challenge total : 10 questions par rubrique et par niveau, par séries de 6
-// (niveau 1, 2, 3, 4, puis on recommence) ; une bonne réponse rapporte son
-// niveau en points ; la partie s'arrête à la 3e erreur.
-var CHALLENGE_PER_CELL = 10;
+// Challenge total : 120 questions réparties par rubrique et par niveau selon la
+// catégorie, par séries de 6 (niveau 1, 2, 3, 4, puis on recommence) ; une bonne
+// réponse rapporte son niveau en points, moins le handicap (au minimum 1) ; la
+// partie s'arrête à la 3e erreur.
 var CHALLENGE_SERIES = 6;
 var CHALLENGE_MAX_ERRORS = 3;
 
@@ -508,7 +510,7 @@ function challengePlan() {
   var series = {};
   LEVEL_ORDER.forEach(function (l) {
     var kinds = KIND_ORDER.filter(function (k) { return countsFor([k], l) > 0; }), cells = [];
-    for (var i = 0; i < CHALLENGE_PER_CELL; i++) kinds.forEach(function (k) { cells.push({ kind: k, level: l }); });
+    for (var i = 0; i < challengeCells()[l]; i++) kinds.forEach(function (k) { cells.push({ kind: k, level: l }); });
     series[l] = [];
     for (var j = 0; j < cells.length; j += CHALLENGE_SERIES) series[l].push(shuffle(cells.slice(j, j + CHALLENGE_SERIES)));
   });
@@ -517,12 +519,19 @@ function challengePlan() {
     LEVEL_ORDER.forEach(function (l) { if (series[l][round]) plan = plan.concat(series[l][round]); });
   return plan;
 }
-function challengeMax(plan) { return plan.reduce(function (s, c) { return s + c.level; }, 0); }
+function challengeCells() { return CATEGORIES[state.category || 1].challengeCells; }
+function challengeGain(level) { return Math.max(1, level - handicap()); }
+function challengeMax(plan) { return plan.reduce(function (s, c) { return s + challengeGain(c.level); }, 0); }
+function challengeCellsText() {
+  var cells = challengeCells(), same = LEVEL_ORDER.every(function (l) { return cells[l] === cells[1]; });
+  if (same) return cells[1] + ' par rubrique et par niveau';
+  return LEVEL_ORDER.map(function (l) { return cells[l] + ' au niveau ' + l; }).join(', ') + ' par rubrique : plus de questions difficiles';
+}
 function challengeBoxHtml() {
   var plan = challengePlan(), best = loadChallenge(state.player);
   return '<div class="next-box challenge-box"><div class="next-label">🏆 Challenge total</div>' +
-    '<div class="next-pick">' + plan.length + ' questions : ' + CHALLENGE_PER_CELL + ' par rubrique et par niveau, par séries de ' + CHALLENGE_SERIES + ' (niveau 1, 2, 3, 4, puis on recommence). ' +
-    'Chaque bonne réponse rapporte son niveau en points (' + challengeMax(plan) + ' au maximum). La partie s\'arrête à la ' + CHALLENGE_MAX_ERRORS + 'e erreur.</div>' +
+    '<div class="next-pick">' + plan.length + ' questions : ' + challengeCellsText() + ', par séries de ' + CHALLENGE_SERIES + ' (niveau 1, 2, 3, 4, puis on recommence). ' +
+    'Chaque bonne réponse rapporte son niveau en points' + (handicap() ? ', moins ' + plural(handicap(), 'point') + ' (handicap de ta catégorie, au minimum 1)' : '') + ' (' + challengeMax(plan) + ' au maximum). La partie s\'arrête à la ' + CHALLENGE_MAX_ERRORS + 'e erreur.</div>' +
     '<div class="muted">' + (best ? 'Ton record : <b>' + best.points + ' pts</b>' + (best.completed ? ' (challenge terminé)' : ' · ' + plural(best.answered, 'question')) : 'Pas encore de record.') + '</div>' +
     '<div class="actions"><button class="btn primary" id="challengeBtn" type="button">Lancer le challenge</button></div></div>';
 }
@@ -540,7 +549,7 @@ function startChallenge() {
 // Garde le meilleur score ; renvoie { best, isNew }.
 function saveChallenge() {
   var s = state.session, before = loadChallenge(state.player);
-  var cand = { points: state.points, answered: s.correct + s.wrong, completed: state.errors < CHALLENGE_MAX_ERRORS && s.played >= state.limit, ts: Date.now() };
+  var cand = { points: state.points, answered: s.correct + s.wrong, completed: state.errors < CHALLENGE_MAX_ERRORS && s.played >= state.limit, handicap: handicap(), ts: Date.now() };
   var isNew = !before || cand.points > before.points;
   if (isNew) { saveJson('challenge:' + state.player, cand); updateLeaderboard(state.player); }
   return { best: isNew ? cand : before, isNew: isNew && cand.points > 0 };
@@ -722,7 +731,7 @@ function answer() {
   var seen = state.session.seen[cur.x.id] = state.session.seen[cur.x.id] || { correct: 0, wrong: 0, x: cur.x };
   if (correct) seen.correct++; else seen.wrong++;
   if (state.mode === 'challenge') {
-    state.lastDelta = correct ? cur.x.level : 0;
+    state.lastDelta = correct ? challengeGain(cur.x.level) : 0;
     state.points += state.lastDelta;
     if (!correct) state.errors++;
     state.lastCorrect = correct;
@@ -857,7 +866,7 @@ function challengeScoreHtml() {
     '<button type="button" class="btn ghost" id="stopBtn">Terminer</button></div>' +
     '<div class="gauge"><div class="gauge-marker" style="left:' + ratio + '%"></div></div>' +
     '<div class="gauge-labels"><span>Question ' + n + ' / ' + state.limit + '</span><span class="lives" title="Erreurs : ' + state.errors + ' sur ' + CHALLENGE_MAX_ERRORS + '">' + lives + '</span></div>' +
-    '<div class="draw-hint muted">Challenge total · ' + LEVELS[lv].name + ' · une bonne réponse rapporte ' + plural(lv, 'point') + '</div></div>';
+    '<div class="draw-hint muted">Challenge total · ' + LEVELS[lv].name + ' · une bonne réponse rapporte ' + plural(challengeGain(lv), 'point') + '</div></div>';
 }
 function choose(i) {
   var cur = state.current;
