@@ -41,6 +41,7 @@
     '.pu-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:.3rem 0}' +
     '.pu-player{font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px;border:2px solid var(--pu-line);border-radius:10px;background:var(--pu-surface);color:inherit}' +
     '.pu-player:hover{border-color:var(--pu-accent);transform:translateY(-1px)}' +
+    '.pu-pen:first-of-type{margin-left:auto}.pu-pen{font:inherit;font-size:1.2em;line-height:1;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.18);color:#fff;cursor:pointer}.pu-pen:hover{background:rgba(255,255,255,.35)}' +
     '.pu-player.on{background:var(--pu-accent);border-color:var(--pu-accent);color:#fff;cursor:default}.pu-player.on:hover{transform:none}.pu-player.on small{opacity:.9}' +
     '.pu-player img{flex:none;margin:0}' +
     '.pu-player strong{display:block}.pu-player small{display:block;opacity:.75}' +
@@ -214,10 +215,29 @@
       all.forEach(function (name) {
         var on = name === current, cat = categoryOf(name);
         if (locked && !on) return;
-        var card = button('', 'pu-player' + (on ? ' on' : ''), function () { if (!on) pick(name); });
-        if (on) card.setAttribute('aria-current', 'true');
-        card.innerHTML = icon(cat, 34) +
-          '<span><strong>' + esc(name) + '</strong><small>' + (cat ? esc(CATEGORIES[cat]) : '') + '</small></span>';
+        var inner = icon(cat, 34) + '<span><strong>' + esc(name) + '</strong><small>' + (cat ? esc(CATEGORIES[cat]) : '') + '</small></span>';
+        var card;
+        if (on) {
+          // Carte du joueur connecté : pas un bouton (elle contient le stylo de modification).
+          card = doc.createElement('div');
+          card.className = 'pu-player on';
+          card.setAttribute('aria-current', 'true');
+          card.innerHTML = inner;
+          var pen = button('✎', 'pu-pen', function () { editProfile(current); });
+          pen.title = 'Modifier mon pseudo et ma description';
+          pen.setAttribute('aria-label', 'Modifier mon pseudo et ma description');
+          card.appendChild(pen);
+          if (!locked) {
+            var plug = button('🔌', 'pu-pen', logout);
+            plug.style.marginLeft = '6px';
+            plug.title = 'Se déconnecter';
+            plug.setAttribute('aria-label', 'Se déconnecter');
+            card.appendChild(plug);
+          }
+        } else {
+          card = button('', 'pu-player', function () { pick(name); });
+          card.innerHTML = inner;
+        }
         row.appendChild(card);
       });
       box.appendChild(row);
@@ -232,8 +252,6 @@
       actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0';
       var formBox = doc.createElement('div');
       if (current) {
-        actions.appendChild(button('Se déconnecter', options.ghostClass, logout));
-        actions.appendChild(button('Modifier mon pseudo et ma description', options.ghostClass, function () { editProfile(current); }));
       }
       actions.appendChild(button('Nouveau joueur', options.primaryClass, function () {
         if (formBox.firstChild) formBox.textContent = ''; else newPlayerForm(formBox);
