@@ -534,6 +534,7 @@
 
   root.ScoringUI = {
     configure: function (options) { host = options; },
+    categoryIcon: categoryIcon,
     groupsBlockHtml: groupsBlockHtml,
     renderRanking: renderRanking,
     open: function () { show(false); },

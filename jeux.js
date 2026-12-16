@@ -291,69 +291,7 @@ var app = $('app');
 /* ================= ÉCRAN 1 : JOUEUR ================= */
 function renderPlayerSelect() {
   state.screen = 'player';
-  app.innerHTML =
-    '<h2>Qui joue ?</h2>' +
-    '<div class="field"><label for="nameInput">Pseudo du joueur</label>' +
-    '<input type="text" id="nameInput" class="text-input" placeholder="Mon pseudo" autocomplete="off" value="' + esc(state.player) + '">' +
-    (state.knownPlayers.length ? '<div class="players">' + state.knownPlayers.map(function (p) {
-      return '<button type="button" class="btn player-btn" data-name="' + esc(p) + '">' + esc(p) + '</button>';
-    }).join('') + '</div>' : '') +
-    '</div>' +
-    '<div class="field"><label>Catégorie</label><div class="chips cat-picker" id="catPicker">' + CATEGORY_ORDER.map(function (c) {
-      var h = CATEGORIES[c].handicap;
-      return '<button type="button" class="chip cat" data-c="' + c + '"><strong>' + CATEGORIES[c].name + '</strong><span>' +
-        (h ? '−' + h + ' étoile' + (h > 1 ? 's' : '') : 'Sans handicap') + '</span></button>';
-    }).join('') + '</div></div>' +
-    '<div class="actions"><button class="btn primary" id="continueBtn" type="button">Continuer</button>' +
-    '<button class="btn ghost" id="profileLink" type="button">Voir mon profil</button>' +
-    '<button class="btn ghost" id="onlineLink" type="button">Scores en ligne</button>' +
-    '<button class="btn ghost" id="leaderboardLink" type="button">Voir le classement</button></div>';
-
-  var input = $('nameInput');
-  function showCategory() {
-    Array.prototype.forEach.call(document.querySelectorAll('#catPicker .chip'), function (b) {
-      b.classList.toggle('on', +b.getAttribute('data-c') === state.category);
-    });
-    $('continueBtn').disabled = !state.category;
-  }
-  // Un joueur connu retrouve sa catégorie enregistrée ; un nouveau joueur doit
-  // choisir la sienne.
-  var manual = false;
-  function syncCategory() {
-    var c = loadCategory(state.player.trim());
-    if (c) { state.category = c; manual = false; } else if (!manual) state.category = null;
-    showCategory();
-  }
-  input.addEventListener('input', function () { state.player = input.value; input.classList.remove('invalid'); syncCategory(); });
-  Array.prototype.forEach.call(document.querySelectorAll('#catPicker .chip'), function (b) {
-    b.addEventListener('click', function () { state.category = +b.getAttribute('data-c'); manual = true; $('catPicker').classList.remove('invalid'); showCategory(); });
-  });
-  function choose(next) {
-    var name = state.player.trim();
-    if (!name) { input.focus(); input.classList.add('invalid'); return; }
-    if (!state.category) { $('catPicker').classList.add('invalid'); return; }
-    state.player = name;
-    if (state.knownPlayers.indexOf(name) < 0) { state.knownPlayers.push(name); saveKnownPlayers(state.knownPlayers); }
-    saveCategory(name, state.category);
-    state.records = loadRecords(name);
-    saveRecords(name, state.records);
-    refreshProfileLabel();
-    next();
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('.player-btn'), function (b) {
-    b.addEventListener('click', function () {
-      state.player = b.getAttribute('data-name'); input.value = state.player;
-      var c = loadCategory(state.player);
-      if (c) { state.category = c; choose(renderSetup); } else { state.category = null; showCategory(); }
-    });
-  });
-  syncCategory();
-  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') choose(renderSetup); });
-  $('continueBtn').addEventListener('click', function () { choose(renderSetup); });
-  $('profileLink').addEventListener('click', function () { choose(function () { renderSetup(); goTab('profil'); }); });
-  $('leaderboardLink').addEventListener('click', function () { goTab('classement'); });
-  $('onlineLink').addEventListener('click', function () { openOnlineScores(state.player.trim()); });
-  input.focus();
+  app.innerHTML = '<p class="muted">Choisis d\'abord un joueur, ou crée-en un, dans ton profil.</p>';
 }
 
 /* ================= ÉCRAN 2 : CONFIGURATION ================= */
@@ -1014,25 +952,47 @@ function refreshProfileLabel() {
   if (a) a.textContent = hasPlayer() ? 'Profil ' + state.player.trim() : 'Profil';
 }
 function showTab(tab) {
+  // Sans joueur sélectionné, « Jouer » renvoie au profil, où l'on choisit ou crée un joueur.
+  if (tab === 'jeu' && state.screen !== 'quiz' && !hasPlayer()) { goTab('profil'); return; }
   if (tab === 'profil') renderProfile();
   else if (tab === 'classement') renderLeaderboard();
 }
 function hasPlayer() { var n = state.player.trim(); return !!n && state.knownPlayers.indexOf(n) >= 0 && !!state.category; }
 
+/* Adopte le joueur sélectionné dans le bloc « Joueur » (partagé avec EduStar et les autres jeux). */
+function adoptPlayer(name) {
+  state.knownPlayers = loadKnownPlayers();
+  state.player = name; state.category = loadCategory(name);
+  state.records = loadRecords(name); saveRecords(name, state.records);
+  refreshProfileLabel();
+}
+function configurePlayerUI() {
+  if (!window.PlayerUI) return;
+  window.PlayerUI.configure({
+    games: ['orthostar', 'verbstar'], primaryClass: 'btn primary', ghostClass: 'btn ghost', inputClass: 'text-input',
+    onSelect: adoptPlayer,
+    onEdit: function () { openOnlineScores(state.player.trim()); },
+    onChange: function () { if (state.screen !== 'quiz') renderSetup(); goTab('jeu'); }
+  });
+}
 function renderProfile() {
   var box = $('profileApp');
-  if (!hasPlayer()) {
-    box.innerHTML = '<p class="muted">Aucun joueur choisi pour l\'instant.</p>' +
-      '<div class="actions"><button class="btn primary" id="pickPlayerBtn" type="button">Choisir un joueur</button></div>';
-    $('pickPlayerBtn').addEventListener('click', function () { if (state.screen !== 'quiz') renderPlayerSelect(); goTab('jeu'); });
-    return;
+  configurePlayerUI();
+  var shared = window.PlayerUI && window.PlayerUI.selected();
+  if (shared && state.screen !== 'quiz' && shared !== state.player.trim()) adoptPlayer(shared);
+  box.innerHTML = '<div id="playerBlock"></div><div id="profileRest"></div>';
+  if (window.PlayerUI) {
+    window.PlayerUI.render($('playerBlock'), { locked: state.screen === 'quiz' });
   }
+  if (!hasPlayer()) return;
+  box = $('profileRest');
   var entries = Object.keys(state.records).map(function (k) { return { key: k, r: state.records[k], stars: starsFor(state.records[k]) }; })
     .sort(function (a, b) { return b.stars !== a.stars ? b.stars - a.stars : b.r.points - a.r.points; });
   var total = entries.reduce(function (s, e) { return s + e.stars; }, 0);
 
   box.innerHTML =
-    '<div class="result-hero"><div class="status stop">Profil</div><div class="big">' + esc(state.player) + '</div><div class="muted">' + CATEGORIES[state.category].name + '</div>' +
+    (window.ScoringUI ? '<h2>Mes groupes</h2>' + window.ScoringUI.groupsBlockHtml(state.player.trim(), { primaryClass: 'btn primary', ghostClass: 'btn ghost' }) : '') +
+    '<div class="result-hero"><div class="status stop">Scores</div><div class="muted">' + CATEGORIES[state.category].name + '</div>' +
     '<div class="total-stars">★ ' + total + ' <span class="muted">étoile' + (total > 1 ? 's' : '') + ' au total</span></div>' +
     (function () { var c = loadChallenge(state.player); return c ? '<div class="muted">🏆 Challenge de ' + monthLabel(currentMonth()) + ' : record de <b>' + c.points + ' pts</b>' + (c.completed ? ' (terminé)' : ' · ' + plural(c.answered, 'question')) + '</div>' : ''; })() +
     '<div class="muted">' + entries.length + ' ligne' + (entries.length > 1 ? 's' : '') + ' de score jouée' + (entries.length > 1 ? 's' : '') + ' sur 20</div>' + resetNoteHtml(state.player) + '</div>' +
@@ -1044,11 +1004,9 @@ function renderProfile() {
     }).join('') + '</div>' : '<p class="muted">Aucune partie terminée pour l\'instant. Joue une partie pour remplir ton profil !</p>') +
     '<div class="reset-block">' +
     '<button type="button" class="btn ghost" id="purgeBtn">Réinitialiser mes statistiques de questions</button><div id="purgeZone"></div></div>' +
-    (window.ScoringUI ? window.ScoringUI.groupsBlockHtml(state.player.trim(), { primaryClass: 'btn primary', ghostClass: 'btn ghost' }) : '') +
-    '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button>' +
-    '<button class="btn ghost" id="playerBtn" type="button">Changer de joueur</button></div>';
+    '<div class="actions"><button class="btn primary" id="playBtn" type="button">' + (state.screen === 'quiz' ? 'Reprendre la partie' : 'Jouer') + '</button></div>';
 
-  Array.prototype.forEach.call(document.querySelectorAll('#profileApp [data-sc-open]'), function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll('#profileRest [data-sc-open]'), function (b) {
     b.addEventListener('click', function () { openOnlineScores(state.player.trim()); });
   });
   Array.prototype.forEach.call(document.querySelectorAll('.trash'), function (b) {
@@ -1064,7 +1022,6 @@ function renderProfile() {
     $('purgeNo').addEventListener('click', function () { $('purgeZone').innerHTML = ''; });
   });
   $('playBtn').addEventListener('click', function () { if (state.screen !== 'quiz') renderSetup(); goTab('jeu'); });
-  $('playerBtn').addEventListener('click', function () { renderPlayerSelect(); goTab('jeu'); });
 }
 
 /* ================= CLASSEMENT ================= */
@@ -1148,6 +1105,7 @@ function restoreOnline(localUser, data) {
   }
   if (state.knownPlayers.indexOf(localUser) < 0) { state.knownPlayers.push(localUser); saveKnownPlayers(state.knownPlayers); }
   state.player = localUser; state.category = category; state.records = records;
+  if (window.PlayerUI) window.PlayerUI.select(localUser);
 }
 function onlineHost(localUser) {
   var known = localUser && state.knownPlayers.indexOf(localUser) >= 0;
@@ -1162,7 +1120,6 @@ function onlineHost(localUser) {
     restore: restoreOnline,
     onClose: function () {
       refreshProfileLabel();
-      if (state.screen === 'player') renderPlayerSelect();
       if (location.hash === '#profil') renderProfile();
       if (location.hash === '#classement') renderLeaderboard();
     },
@@ -1178,5 +1135,8 @@ function openOnlineScores(localUser) {
 window.JEUX = { showTab: showTab };
 // Remet à jour l'entrée de classement de chaque joueur connu (étoiles et mois courants), lue par EduStar.
 state.knownPlayers.forEach(updateLeaderboard);
+// Reprend le joueur sélectionné dans EduStar ou un autre jeu.
+configurePlayerUI();
+if (window.PlayerUI && window.PlayerUI.selected()) { adoptPlayer(window.PlayerUI.selected()); renderSetup(); }
 refreshProfileLabel();
 })();
