@@ -1,6 +1,6 @@
 # OrthoStar — Documentation fonctionnelle
 
-Jeu de révision de l'orthographe française (lexique, conjugaison, grammaire) pour préparer la dictée du brevet. C'est une application web autonome : `index.html` et ses fichiers voisins, sans serveur. En ligne : https://tekio.org/orthostar/ (dépôt `xavinsky/orthostar`). Le jeu reprend le système de points, de risque/récompense et de progression par joueur de VerbStar, un jeu de révision des verbes irréguliers anglais. Après chaque réponse, les explications renvoient aux règles du site `../prepa-dictee-brevet/` : page Conjugaison (`conjugaison.html`, à l'ancre du temps demandé ; `#temps-composes` pour un temps composé) et page Grammaire pour le reste.
+Jeu de révision de l'orthographe française (lexique, conjugaison, grammaire) pour préparer la dictée du brevet. C'est une application web autonome : `index.html` et ses fichiers voisins, sans serveur. En ligne : https://tekio.org/orthostar/ (dépôt `xavinsky/orthostar`). Le jeu reprend le système de points, de risque/récompense et de progression par joueur de VerbStar, un jeu de révision des verbes anglais. Après chaque réponse, les explications renvoient aux règles du site `../prepa-dictee-brevet/` : page Conjugaison (`conjugaison.html`, à l'ancre du temps demandé ; `#temps-composes` pour un temps composé) et page Grammaire pour le reste.
 
 ---
 
