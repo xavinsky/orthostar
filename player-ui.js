@@ -56,6 +56,8 @@
   }
   // Crayon jaune dessiné (visible sur le fond bleu de la carte).
   var PENCIL = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 21l1.2-5L16 4.2a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8 20 3 21z" fill="#f7c325" stroke="#7a5a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M15 5.2l3.8 3.8" stroke="#7a5a00" stroke-width="1.2"/><path d="M3 21l1.2-5 3.8 3.8L3 21z" fill="#f3d9a4" stroke="#7a5a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l.6-2.5 1.9 1.9L3 21z" fill="#333"/></svg>';
+  // Icône de déconnexion : flèche qui sort d'un cadre ouvert.
+  var LOGOUT = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="#c0392b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>';
   function icon(category, size) { return root.ScoringUI && root.ScoringUI.categoryIcon ? root.ScoringUI.categoryIcon(category, size) : ''; }
   function malus(category) { return HANDICAP[category] ? 'Malus : −' + HANDICAP[category] + ' étoile par exercice' : 'Sans malus'; }
 
@@ -226,7 +228,8 @@
           pen.setAttribute('aria-label', 'Modifier mon pseudo et ma description');
           card.appendChild(pen);
           if (!locked) {
-            var plug = button('🔌', 'pu-pen', logout);
+            var plug = button('', 'pu-pen pu-edit', logout);
+            plug.innerHTML = LOGOUT;
             plug.style.marginLeft = '6px';
             plug.title = 'Se déconnecter';
             plug.setAttribute('aria-label', 'Se déconnecter');
